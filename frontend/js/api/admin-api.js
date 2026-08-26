@@ -49,12 +49,13 @@ window.AdminAPI = (function() {
 
       try {
         const headers = {};
-        const token = window.StorageUtils ? window.StorageUtils.readJSON("rv_auth_token", null) : null;
+        const token = window.StorageUtils ? window.StorageUtils.readJSON("rv_access_token", null) : null;
         if (token) {
           headers["Authorization"] = `Bearer ${token}`;
         }
 
-        const response = await fetch(`${window.API_BASE_URL || "/api/v1"}/admin/upload`, {
+        const baseUrl = window.APIClient ? window.APIClient.getBaseURL() : "/api/v1";
+        const response = await fetch(`${baseUrl}/admin/upload`, {
           method: "POST",
           headers: headers,
           body: formData

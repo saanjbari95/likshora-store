@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -19,18 +20,33 @@ def normalize_database_url(url: str | None) -> str:
     return url
 
 
-def parse_cors_origins(origins_str: str | None) -> list[str]:
-    """Parse comma-separated CORS origins string into a clean list."""
+def parse_cors_origins(origins_str: str | None) -> list:
+    """Parse comma-separated CORS origins string or return default allowed origins/patterns.
+    Uses regex matching to avoid raw wildcard '*' conflicts when supports_credentials=True.
+    """
     default_origins = [
         "http://localhost:5500", "http://127.0.0.1:5500",
         "http://localhost:3000", "http://127.0.0.1:3000",
         "http://localhost:8000", "http://127.0.0.1:8000",
         "http://localhost:5000", "http://127.0.0.1:5000",
-        "null", "*"
+        re.compile(r"https://.*\.vercel\.app"),
+        re.compile(r"https://.*\.onrender\.com"),
+        "null"
     ]
     if not origins_str:
         return default_origins
-    origins = [origin.strip() for origin in origins_str.split(",") if origin.strip()]
+    origins = []
+    for origin in origins_str.split(","):
+        o = origin.strip()
+        if not o:
+            continue
+        if o == "*":
+            origins.append(re.compile(r"https?://.*"))
+        elif "*" in o:
+            pattern = "^" + re.escape(o).replace(r"\*", ".*") + "$"
+            origins.append(re.compile(pattern))
+        else:
+            origins.append(o)
     for d in default_origins:
         if d not in origins:
             origins.append(d)

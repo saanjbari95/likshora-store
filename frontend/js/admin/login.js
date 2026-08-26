@@ -12,6 +12,8 @@
     const token = window.StorageUtils ? window.StorageUtils.readJSON("rv_access_token", null) : null;
     const path = window.location.pathname;
 
+    const baseUrl = (window.RV_CONFIG && window.RV_CONFIG.API_BASE_URL ? window.RV_CONFIG.API_BASE_URL : "https://likshora-api.onrender.com").replace(/\/+$/, "");
+
     // Secure all routes containing /admin, blocking unauthenticated access unconditionally
     if (path.includes("/admin") && !path.includes("login")) {
       if (!session || !token) {
@@ -20,8 +22,8 @@
       }
 
       try {
-        const response = await fetch((window.RV_CONFIG.API_BASE_URL || "") + "/api/v1/auth/me", {
-          headers: { "Authorization": "Bearer " + token }
+        const response = await fetch(baseUrl + "/api/v1/auth/me", {
+          headers: { "Authorization": "Bearer " + token, "Accept": "application/json" }
         });
 
         if (!response.ok) {
@@ -34,31 +36,36 @@
           return;
         }
 
-        const resData = await response.json();
-        if (resData.data && resData.data.role !== "admin") {
-          // Role is not admin, deny access
-          if (window.StorageUtils) {
-            window.StorageUtils.writeJSON(ADMIN_SESSION_KEY, null);
-            window.StorageUtils.writeJSON("rv_access_token", null);
+        const contentType = response.headers.get("content-type");
+        if (contentType && contentType.includes("application/json")) {
+          const resData = await response.json();
+          if (resData.data && resData.data.role !== "admin") {
+            // Role is not admin, deny access
+            if (window.StorageUtils) {
+              window.StorageUtils.writeJSON(ADMIN_SESSION_KEY, null);
+              window.StorageUtils.writeJSON("rv_access_token", null);
+            }
+            window.location.replace("/admin/pages/login.html");
+            return;
           }
-          window.location.replace("/admin/pages/login.html");
-          return;
         }
       } catch (err) {
-        // Safe fallback for network error
         console.error("Auth Guard Error:", err);
       }
     } else if (path.includes("/admin/pages/login")) {
       // If user hits login page and IS authenticated, send to dashboard
       if (session && token) {
         try {
-          const response = await fetch((window.RV_CONFIG.API_BASE_URL || "") + "/api/v1/auth/me", {
-            headers: { "Authorization": "Bearer " + token }
+          const response = await fetch(baseUrl + "/api/v1/auth/me", {
+            headers: { "Authorization": "Bearer " + token, "Accept": "application/json" }
           });
           if (response.ok) {
-            const resData = await response.json();
-            if (resData.data && resData.data.role === "admin") {
-              window.location.replace("/admin/pages/dashboard.html");
+            const contentType = response.headers.get("content-type");
+            if (contentType && contentType.includes("application/json")) {
+              const resData = await response.json();
+              if (resData.data && resData.data.role === "admin") {
+                window.location.replace("/admin/pages/dashboard.html");
+              }
             }
           }
         } catch (e) { }
@@ -81,23 +88,37 @@
         return;
       }
 
+      const baseUrl = (window.RV_CONFIG && window.RV_CONFIG.API_BASE_URL ? window.RV_CONFIG.API_BASE_URL : "https://likshora-api.onrender.com").replace(/\/+$/, "");
+      const loginUrl = baseUrl + "/api/v1/admin/login";
+
       try {
-        const response = await fetch((window.RV_CONFIG.API_BASE_URL || "") + "/api/v1/admin/login", {
+        const response = await fetch(loginUrl, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json"
+          },
           body: JSON.stringify({ email: identity, password: pwd })
         });
 
-        const resData = await response.json();
+        let resData = null;
+        const contentType = response.headers.get("content-type");
+        if (contentType && contentType.includes("application/json")) {
+          resData = await response.json();
+        } else {
+          const rawText = await response.text();
+          resData = { message: response.status === 502 || response.status === 503 ? "Backend server is waking up. Please try logging in again in a few seconds." : `Server returned status ${response.status}` };
+        }
 
         if (!response.ok || !resData.success) {
-          if (window.Toast) window.Toast.show(resData.message || "Invalid Admin ID, Email, or password.");
+          const errMsg = (resData && (resData.message || resData.error)) || `Login failed with status ${response.status}`;
+          if (window.Toast) window.Toast.show(errMsg, "error");
           return;
         }
 
-        const user = resData.data.user;
-        if (user.role !== "admin") {
-          if (window.Toast) window.Toast.show("Access Denied: You do not have administrator permissions.");
+        const user = resData.data ? resData.data.user : null;
+        if (!user || user.role !== "admin") {
+          if (window.Toast) window.Toast.show("Access Denied: You do not have administrator permissions.", "error");
           return;
         }
 
@@ -111,15 +132,22 @@
         if (window.StorageUtils) {
           window.StorageUtils.writeJSON(ADMIN_SESSION_KEY, adminSession);
           window.StorageUtils.writeJSON("rv_access_token", resData.data.access_token);
+        } else {
+          localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(adminSession));
+          localStorage.setItem("rv_access_token", JSON.stringify(resData.data.access_token));
         }
 
-        if (window.Toast) window.Toast.show(`Welcome to Admin Panel, ${user.name}`);
+        if (window.Toast) window.Toast.show(`Welcome to Admin Panel, ${user.name}`, "success");
         setTimeout(function () {
           window.location.href = "/admin/pages/dashboard.html";
         }, 500);
       } catch (err) {
         console.error("Login Error:", err);
-        if (window.Toast) window.Toast.show("Network Error. Cannot connect to API.");
+        const isConnErr = err && err.message && (err.message.includes("Failed to fetch") || err.message.includes("NetworkError"));
+        const userMsg = isConnErr
+          ? `Unable to connect to backend server at ${baseUrl}. Please ensure the backend is running.`
+          : (err.message || "Network connection failed");
+        if (window.Toast) window.Toast.show(userMsg, "error");
       }
     });
   }
