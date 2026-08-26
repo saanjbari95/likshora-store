@@ -89,10 +89,10 @@
       }
 
       const baseUrl = (window.RV_CONFIG && window.RV_CONFIG.API_BASE_URL ? window.RV_CONFIG.API_BASE_URL : "https://likshora-api.onrender.com").replace(/\/+$/, "");
-      const loginUrl = baseUrl + "/api/v1/admin/login";
-
+      
       try {
-        const response = await fetch(loginUrl, {
+        let loginUrl = baseUrl + "/api/v1/auth/login";
+        let response = await fetch(loginUrl, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -100,6 +100,18 @@
           },
           body: JSON.stringify({ email: identity, password: pwd })
         });
+
+        if (response.status === 404) {
+          loginUrl = baseUrl + "/api/v1/admin/login";
+          response = await fetch(loginUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Accept": "application/json"
+            },
+            body: JSON.stringify({ email: identity, password: pwd })
+          });
+        }
 
         let resData = null;
         const contentType = response.headers.get("content-type");
@@ -116,7 +128,10 @@
           return;
         }
 
-        const user = resData.data ? resData.data.user : null;
+        const dataObj = resData.data || {};
+        const token = dataObj.access_token || dataObj.token || resData.access_token || resData.token;
+        const user = dataObj.user || resData.user || dataObj;
+
         if (!user || user.role !== "admin") {
           if (window.Toast) window.Toast.show("Access Denied: You do not have administrator permissions.", "error");
           return;
@@ -131,13 +146,13 @@
 
         if (window.StorageUtils) {
           window.StorageUtils.writeJSON(ADMIN_SESSION_KEY, adminSession);
-          window.StorageUtils.writeJSON("rv_access_token", resData.data.access_token);
+          window.StorageUtils.writeJSON("rv_access_token", token);
         } else {
           localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(adminSession));
-          localStorage.setItem("rv_access_token", JSON.stringify(resData.data.access_token));
+          localStorage.setItem("rv_access_token", JSON.stringify(token));
         }
 
-        if (window.Toast) window.Toast.show(`Welcome to Admin Panel, ${user.name}`, "success");
+        if (window.Toast) window.Toast.show(`Welcome to Admin Panel, ${user.name || 'Admin'}`, "success");
         setTimeout(function () {
           window.location.href = "/admin/pages/dashboard.html";
         }, 500);
@@ -158,10 +173,13 @@
         e.preventDefault();
         if (window.StorageUtils) {
           window.StorageUtils.writeJSON(ADMIN_SESSION_KEY, null);
+          window.StorageUtils.writeJSON("rv_access_token", null);
+        } else {
+          localStorage.removeItem(ADMIN_SESSION_KEY);
+          localStorage.removeItem("rv_access_token");
         }
         if (window.Toast) window.Toast.show("Logged out of Admin Portal.");
         setTimeout(function () {
-          // Absolute path prevents nested 404 cascades (e.g. /admin/pages/pages/login.html)
           window.location.href = "/admin/pages/login.html";
         }, 500);
       });
