@@ -15,7 +15,7 @@ def test_complete_signup_and_db_persistence(client, app, monkeypatch):
                 "id": signup_uuid,
                 "email": email,
                 "user_metadata": user_metadata,
-                "confirmed_at": None,
+                "confirmed_at": "2026-01-01T00:00:00Z",
             }
         }
 
@@ -31,6 +31,7 @@ def test_complete_signup_and_db_persistence(client, app, monkeypatch):
     res = client.post("/api/v1/auth/signup", json=signup_payload)
     assert res.status_code == 201
     assert res.json["success"] is True
+    assert res.json["message"] == "Account created successfully."
 
     # 2. Database contains profile with SAME Supabase Auth UUID
     with app.app_context():
@@ -41,6 +42,7 @@ def test_complete_signup_and_db_persistence(client, app, monkeypatch):
         assert user.name == "Rahul Sharma"
         assert user.phone == "9876543210"
         assert user.role == "customer"
+        assert user.email_verified is True
         assert user.password_hash is None  # Password NOT stored in app database!
 
 

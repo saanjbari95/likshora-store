@@ -100,6 +100,14 @@ window.AdminAPI = (function() {
       return await window.APIClient.get("/admin/orders", params);
     },
 
+    getAdminPayments: async function(params = {}) {
+      return await window.APIClient.get("/admin/payments", params);
+    },
+
+    getAdminShipments: async function(params = {}) {
+      return await window.APIClient.get("/admin/shipments", params);
+    },
+
     updateOrderStatus: async function(orderId, status) {
       return await window.APIClient.patch(`/admin/orders/${orderId}/status`, { status });
     },

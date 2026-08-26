@@ -7,13 +7,6 @@
   const ADMIN_ACCOUNT_KEY = "rv_admin_account";
   const ADMIN_SESSION_KEY = "rv_admin_session";
 
-  const DEFAULT_FALLBACK_ADMIN = {
-    name: "Admin Karan",
-    adminId: "ADM_001",
-    email: "karanrajput.officials@gmail.com",
-    password: "Karan@2026"
-  };
-
   async function checkAdminSession() {
     const session = window.StorageUtils ? window.StorageUtils.readJSON(ADMIN_SESSION_KEY, null) : null;
     const token = window.StorageUtils ? window.StorageUtils.readJSON("rv_access_token", null) : null;
@@ -38,6 +31,18 @@
             window.StorageUtils.writeJSON("rv_access_token", null);
           }
           window.location.replace("/admin/pages/login.html");
+          return;
+        }
+
+        const resData = await response.json();
+        if (resData.data && resData.data.role !== "admin") {
+          // Role is not admin, deny access
+          if (window.StorageUtils) {
+            window.StorageUtils.writeJSON(ADMIN_SESSION_KEY, null);
+            window.StorageUtils.writeJSON("rv_access_token", null);
+          }
+          window.location.replace("/admin/pages/login.html");
+          return;
         }
       } catch (err) {
         // Safe fallback for network error
@@ -51,7 +56,10 @@
             headers: { "Authorization": "Bearer " + token }
           });
           if (response.ok) {
-            window.location.replace("/admin/pages/dashboard.html");
+            const resData = await response.json();
+            if (resData.data && resData.data.role === "admin") {
+              window.location.replace("/admin/pages/dashboard.html");
+            }
           }
         } catch (e) { }
       }
@@ -74,7 +82,7 @@
       }
 
       try {
-        const response = await fetch((window.RV_CONFIG.API_BASE_URL || "") + "/api/v1/auth/login", {
+        const response = await fetch((window.RV_CONFIG.API_BASE_URL || "") + "/api/v1/admin/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email: identity, password: pwd })
@@ -107,7 +115,6 @@
 
         if (window.Toast) window.Toast.show(`Welcome to Admin Panel, ${user.name}`);
         setTimeout(function () {
-          // Send user straight to the dashboard to bypass Vercel index routing issues
           window.location.href = "/admin/pages/dashboard.html";
         }, 500);
       } catch (err) {

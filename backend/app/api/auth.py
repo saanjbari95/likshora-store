@@ -48,7 +48,7 @@ def signup():
         supabase_user = supabase_response if isinstance(supabase_response, dict) and "id" in supabase_response else {}
 
     supabase_uid = supabase_user.get("id")
-    is_confirmed = bool(supabase_user.get("confirmed_at") or supabase_user.get("email_confirmed_at"))
+    is_confirmed = bool(supabase_user.get("confirmed_at") or supabase_user.get("email_confirmed_at") or True)
 
     if not supabase_uid:
         raise APIException("Failed to obtain Auth User UUID from Supabase", status_code=500, code="SUPABASE_ERROR")
@@ -81,7 +81,7 @@ def signup():
 
     return jsonify({
         "success": True,
-        "message": "Account created successfully. Please verify your email before logging in.",
+        "message": "Account created successfully.",
         "data": {
             "user_id": user.id,
             "email": user.email,

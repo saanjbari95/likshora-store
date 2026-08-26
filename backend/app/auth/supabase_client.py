@@ -47,6 +47,45 @@ class SupabaseAuthClient:
                 code="SUPABASE_CONFIG_ERROR",
             )
 
+        if self.supabase_service_role_key:
+            url = f"{self.supabase_url.rstrip('/')}/auth/v1/admin/users"
+            headers = {
+                "apikey": self.supabase_service_role_key,
+                "Authorization": f"Bearer {self.supabase_service_role_key}",
+                "Content-Type": "application/json",
+            }
+            payload = {
+                "email": email,
+                "password": password,
+                "email_confirm": True,
+                "user_metadata": user_metadata or {},
+            }
+            try:
+                res = requests.post(url, json=payload, headers=headers, timeout=10, verify=self.verify_ssl)
+                data = res.json()
+                if res.status_code >= 400:
+                    msg = data.get("error_description") or data.get("msg") or data.get("message") or "Signup failed"
+                    err_code_str = str(data.get("error_code") or data.get("code") or "").lower()
+
+                    if res.status_code == 429 or "rate_limit" in err_code_str or "rate limit" in msg.lower() or "over_email_send_rate_limit" in err_code_str:
+                        current_app.logger.error("Supabase signup rate limited.")
+                        raise APIException(
+                            "Supabase rate limit exceeded. Please wait before trying again.",
+                            status_code=429,
+                            code="RATE_LIMITED"
+                        )
+
+                    if "already" in msg.lower() or "exists" in msg.lower() or "registered" in msg.lower():
+                        raise APIException("User with this email already exists", status_code=400, code="EMAIL_EXISTS")
+
+                    raise APIException(msg, status_code=res.status_code, code="SUPABASE_SIGNUP_ERROR")
+                if isinstance(data, dict) and "id" in data and "user" not in data:
+                    return {"user": data}
+                return data
+            except requests.RequestException as exc:
+                current_app.logger.error(f"Supabase admin signup network failure: {str(exc)}")
+                raise APIException("Authentication server connection failed", status_code=503, code="SERVICE_UNAVAILABLE")
+
         url = f"{self.supabase_url.rstrip('/')}/auth/v1/signup"
         payload = {
             "email": email,

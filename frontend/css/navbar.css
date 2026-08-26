@@ -107,9 +107,10 @@
   z-index: 10;
 }
 .logo img {
-  height: 54px;
-  max-width: 340px;
+  height: clamp(36px, 5vw, 54px);
+  max-width: min(340px, 45vw);
   width: auto;
+  aspect-ratio: auto;
   object-fit: contain;
   display: block;
   transition: transform .2s var(--ease);

@@ -76,11 +76,11 @@
 
     if (currentProduct.images && Array.isArray(currentProduct.images) && currentProduct.images.length > 0) {
       galleryImages = currentProduct.images.map(function(img) {
-        let url = typeof img === 'string' ? img : (img.url || img);
+        let url = typeof img === 'string' ? img : (img.image_url || img.url || img);
         return window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(url, true) : url;
       }).filter(Boolean);
-    } else if (currentProduct.image) {
-      let rawImg = currentProduct.image;
+    } else if (currentProduct.image || currentProduct.primary_image_url) {
+      let rawImg = currentProduct.primary_image_url || currentProduct.image;
       let baseImg = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawImg, true) : rawImg;
       if (baseImg) galleryImages = [baseImg];
     }

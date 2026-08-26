@@ -185,7 +185,7 @@
           });
 
           if (res && res.success) {
-            const successMsg = `Account created. Please check your email to verify your account.`;
+            const successMsg = `Account created successfully.`;
             if (window.Toast) {
               window.Toast.show(successMsg);
             }
@@ -193,8 +193,8 @@
               window.StorageUtils.writeJSON(PENDING_SIGNUP_KEY, { name, email, phone });
             }
             setTimeout(function() {
-              window.location.href = getAuthRedirectPath("login.html") + "?registered_email=" + encodeURIComponent(email) + "&unverified=true";
-            }, 2000);
+              window.location.href = getAuthRedirectPath("login.html") + "?registered_email=" + encodeURIComponent(email);
+            }, 1500);
           } else {
             const normalizeFn = window.normalizeAuthError || (window.Helpers && window.Helpers.normalizeError);
             const rawErr = res ? (res.error !== undefined && res.error !== null ? res.error : res.message) : null;
@@ -282,7 +282,7 @@
           if (window.StorageUtils) {
             window.StorageUtils.writeJSON(PENDING_SIGNUP_KEY, null);
           }
-          if (window.Toast) window.Toast.show("Account created successfully. Please verify your email before logging in.");
+          if (window.Toast) window.Toast.show("Account created successfully.");
           setTimeout(function() {
             window.location.href = getAuthRedirectPath("login.html");
           }, 1500);

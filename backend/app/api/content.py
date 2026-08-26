@@ -13,8 +13,8 @@ DEFAULT_SITE_CONTENT = {
     "announcementText": "Complimentary shipping on prepaid orders, across India",
     "announcementActive": True,
     "contactEmail": "care@LIKSHORA.com",
-    "contactPhone": "+91 9876543210",
-    "studioAddress": "LIKSHORA Design Studio, Indiranagar 100ft Road, Bengaluru, KA 560038",
+    "contactPhone": "+91 8446664361",
+    "studioAddress": "Flat No. 401/402, Building No. 7B, Sector-2, Roop Rajat Park, Maan, Boisar (East) – 401501",
     "footerBrandBio": "Kurtas, coloured for everyday wear.",
     "copyrightText": "© 2026 Likshora. All rights reserved.",
 }
