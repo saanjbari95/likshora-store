@@ -32,7 +32,7 @@ window.Formatters = {
 
   formatProductImage: function(imgInput, isSubpage) {
     let src = imgInput;
-    if (src && typeof src === "object") src = src.url;
+    if (src && typeof src === "object") src = src.url || src.image_url;
     if (!src) return "";
     src = String(src).trim();
 
@@ -41,20 +41,21 @@ window.Formatters = {
       return src;
     }
 
-    // Relative path handling
-    if (isSubpage) {
-      if (!src.startsWith("../")) {
-        if (src.startsWith("/")) src = "../.." + src;
-        else src = "../../" + src;
-      }
-    } else {
-      // Root page
-      if (src.startsWith("../../")) {
-        src = src.replace("../../", "");
-      } else if (src.startsWith("../")) {
-        src = src.replace("../", "");
-      }
+    // Standardize slashes
+    src = src.replace(/\\/g, "/");
+
+    // Clean leading relative/root prefixes (../../, ../, ./, /)
+    let cleanPath = src.replace(/^(\.\.\/|\.\/|\/)+/, "");
+
+    // When running on web server / Vercel deployment (http/https)
+    if (typeof window !== "undefined" && window.location && window.location.protocol && window.location.protocol.startsWith("http")) {
+      return "/" + cleanPath;
     }
-    return src;
+
+    // Fallback for file:// protocol local viewing
+    if (isSubpage) {
+      return "../../" + cleanPath;
+    }
+    return cleanPath;
   }
 };

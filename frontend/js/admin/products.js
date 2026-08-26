@@ -136,6 +136,9 @@
 
     function formatImageSrc(url) {
       if (!url) return "";
+      if (window.Formatters && window.Formatters.formatProductImage) {
+        return window.Formatters.formatProductImage(url, true);
+      }
       let src = url.trim();
       if (!src.startsWith("http://") && !src.startsWith("https://") && !src.startsWith("data:") && !src.startsWith("../")) {
         if (src.startsWith("/")) src = "../.." + src;

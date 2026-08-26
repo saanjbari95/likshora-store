@@ -53,8 +53,9 @@
     let rawImg = p.image || (p.images && p.images.length > 0 ? (typeof p.images[0] === 'string' ? p.images[0] : (p.images[0].image_url || p.images[0].url)) : "");
     let imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawImg, true) : rawImg;
 
+    const fallbackImgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/products/product-kurti-1.jpg", true) : "../../assets/images/products/product-kurti-1.jpg";
     const mediaHTML = imgPath
-      ? '<img src="' + imgPath + '" alt="' + window.Formatters.escapeHTML(p.name) + '" onerror="this.onerror=null; this.src=\'../../assets/images/products/product-kurti-1.jpg\';">'
+      ? '<img src="' + imgPath + '" alt="' + window.Formatters.escapeHTML(p.name) + '" onerror="this.onerror=null; this.src=\'' + fallbackImgPath + '\';">'
       : '<div class="media-slot" data-placeholder="Add product image"></div>';
 
     const isWishlisted = Boolean(wishlistState[p.id]);

@@ -105,7 +105,9 @@ window.Modal = (function() {
 
   function getSizeGuideImagePath() {
     const isSubpage = window.location.pathname.includes("/pages/");
-    return isSubpage ? "../../assets/images/website/size-guide.jpg" : "assets/images/website/size-guide.jpg";
+    return window.Formatters && window.Formatters.formatProductImage
+      ? window.Formatters.formatProductImage("assets/images/website/size-guide.jpg", isSubpage)
+      : (isSubpage ? "../../assets/images/website/size-guide.jpg" : "assets/images/website/size-guide.jpg");
   }
 
   function ensureSizeGuideModal() {

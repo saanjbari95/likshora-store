@@ -43,7 +43,7 @@
 
     grid.innerHTML = catList.map(function(cat) {
       const imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(cat.image, false) : cat.image;
-      const fallbackSrc = "assets/images/products/product-kurti-1.jpg";
+      const fallbackSrc = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/products/product-kurti-1.jpg", false) : "assets/images/products/product-kurti-1.jpg";
       return `
         <a href="pages/customer/products.html?category=${cat.id}" class="category-card" data-category="${cat.id}">
           <img src="${imgPath}" alt="${window.Formatters ? window.Formatters.escapeHTML(cat.name) : cat.name}" onerror="this.onerror=null; this.src='${fallbackSrc}';">
@@ -369,8 +369,9 @@
         heroSlidesWrap.innerHTML = siteContent.heroSlides.map(function(slide, idx) {
           let src = slide.image || slide.image_url;
           src = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(src, false) : src;
-          const fallbackNum = [1, 2, 4, 7][idx % 4] || 1;
-          const fallbackSrc = `assets/images/products/model-photo-${fallbackNum}.jpg`;
+          const rawFallbackNum = [1, 2, 4, 7][idx % 4] || 1;
+          const rawFallback = `assets/images/products/model-photo-${rawFallbackNum}.jpg`;
+          const fallbackSrc = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawFallback, false) : rawFallback;
           return `
             <div class="hero-slide ${idx === 0 ? 'active' : ''}">
               <img src="${src}" alt="${window.Formatters ? window.Formatters.escapeHTML(slide.caption || '') : (slide.caption || '')}" onerror="this.onerror=null; this.src='${fallbackSrc}';">
@@ -396,7 +397,7 @@
         marqueeTrack.innerHTML = slots.map(function(mod, idx) {
           let src = mod.image || mod.image_url;
           src = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(src, false) : src;
-          const fallbackSrc = "assets/images/products/model-photo-1.jpg";
+          const fallbackSrc = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/products/model-photo-1.jpg", false) : "assets/images/products/model-photo-1.jpg";
           return `
             <div class="marquee-slot">
               <img src="${src}" alt="${window.Formatters ? window.Formatters.escapeHTML(mod.name || '') : (mod.name || '')}" onerror="this.onerror=null; this.src='${fallbackSrc}';">

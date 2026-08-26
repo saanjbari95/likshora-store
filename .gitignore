@@ -28,4 +28,6 @@ backend/instance/
 .webassets-cache
 
 # ─── Misc ───
-*.mp4
+!frontend/vc.mp4
+!frontend/assets/videos/*.mp4
+
