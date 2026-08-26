@@ -88,7 +88,7 @@
     <!-- MAIN DASHBOARD CONTENT -->
     <main class="admin-main-content">
 
-      <!-- 4 Key Metrics Cards Grid -->
+      <!-- 6 Key Metrics Cards Grid -->
       <div class="admin-metrics-grid">
         <div class="admin-metric-card">
           <span class="metric-label">Total Revenue</span>
@@ -110,141 +110,17 @@
           <span class="metric-value" id="metricTotalProducts">0</span>
           <span class="metric-change" id="metricProductsChange"></span>
         </div>
-      </div>
-
-      <!-- 2-Column Dashboard Grid -->
-      <div class="dashboard-layout-grid" style="display:grid; grid-template-columns: 1fr 340px; gap:1.8em;">
-
-        <!-- Left Main Column: Bar Chart & Recent Orders -->
-        <div>
-
-          <!-- Revenue Trend Pure CSS Bar Chart -->
-          <div class="admin-card">
-            <div class="admin-card-head">
-              <h3 class="admin-card-title">Monthly Revenue Trend</h3>
-              <span class="status-pill success">Live Stats</span>
-            </div>
-            <div class="dashboard-slider-box">
-              <div class="bar-chart-container" id="revenueBarChartWrap">
-                <!-- Injected by dashboard.js -->
-              </div>
-            </div>
-          </div>
-
-          <!-- Customer Logins Analytics & Activity Graph Card -->
-          <div class="admin-card">
-            <div class="admin-card-head" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.8em;">
-              <div>
-                <h3 class="admin-card-title">👥 Customer Logins Activity Graph</h3>
-                <p style="font-size:.82rem; color:var(--admin-ink-soft); margin:.2em 0 0;">Real-time tracking of customer logins on the main website</p>
-              </div>
-              <div style="display:flex; gap:.6em; align-items:center; flex-wrap:wrap;">
-                <span class="status-pill success" id="loginLiveBadge">● Live System Active</span>
-                <span style="font-size:.84rem; font-weight:600; color:var(--admin-gold);" id="totalLoginsCount">0 Total Logins</span>
-              </div>
-            </div>
-
-            <!-- Customer Logins Bar & Trend Graph -->
-            <div class="dashboard-slider-box" style="margin:1.2em 0; background:rgba(0,0,0,.15); padding:1.2em; border-radius:8px; border:1px solid rgba(255,255,255,.05);">
-              <div style="display:flex; justify-content:space-between; align-items:flex-end; height:180px; gap:12px;" id="loginBarChartWrap">
-                <!-- Injected by dashboard.js -->
-              </div>
-            </div>
-
-            <!-- Recent Customer Login Records Table -->
-            <div style="margin-top:1.2em;">
-              <h4 style="font-size:.9rem; margin-bottom:.8em; color:var(--admin-ink);">Recent Customer Login Activity</h4>
-              <div class="dashboard-table-scroll-wrap">
-                <table class="admin-table" style="font-size:.84rem; min-width:650px;">
-                  <thead>
-                    <tr>
-                      <th>Customer Name</th>
-                      <th>Email Address</th>
-                      <th>Login Time</th>
-                      <th>Day</th>
-                      <th style="text-align:right;">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody id="adminCustomerLoginsTable">
-                    <!-- Injected by dashboard.js -->
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <!-- Recent Orders Data Table -->
-          <div class="admin-card">
-            <div class="admin-card-head">
-              <h3 class="admin-card-title">Recent Orders</h3>
-              <a href="#" style="font-size:.84rem; color:var(--admin-gold); text-decoration:none; font-weight:600;">View All Orders &rarr;</a>
-            </div>
-
-            <div class="dashboard-table-scroll-wrap">
-              <table class="admin-table" style="min-width:650px;">
-                <thead>
-                  <tr>
-                    <th>Order #</th>
-                    <th>Customer</th>
-                    <th>Date</th>
-                    <th>Total</th>
-                    <th>Status</th>
-                    <th style="text-align:right;">Action</th>
-                  </tr>
-                </thead>
-                <tbody id="adminRecentOrdersTable">
-                  <!-- Injected by dashboard.js -->
-                </tbody>
-              </table>
-            </div>
-          </div>
-
+        <div class="admin-metric-card">
+          <span class="metric-label">Shipping &amp; Logistics Count</span>
+          <span class="metric-value" id="metricShippingCount">0</span>
+          <span class="metric-change" id="metricShippingChange"></span>
         </div>
-
-        <!-- Right Sidebar Column: Order Fulfillment & Low-Stock Alerts -->
-        <div>
-
-          <!-- Order Fulfillment Status Progress Bars -->
-          <div class="admin-card">
-            <div class="admin-card-head">
-              <h3 class="admin-card-title">Fulfillment Progress</h3>
-            </div>
-
-            <div class="progress-meter">
-              <div class="progress-header">
-                <span>Pending Orders</span>
-                <span id="progressPendingVal">0 orders</span>
-              </div>
-              <div class="progress-track">
-                <div class="progress-bar" id="progressPendingBar" style="width:0%; background:var(--rust);"></div>
-              </div>
-            </div>
-
-            <div class="progress-meter">
-              <div class="progress-header">
-                <span>Delivered Orders</span>
-                <span id="progressDeliveredVal">0 orders</span>
-              </div>
-              <div class="progress-track">
-                <div class="progress-bar" id="progressDeliveredBar" style="width:0%; background:var(--admin-success);"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Low Stock Warning Card -->
-          <div class="admin-card">
-            <div class="admin-card-head">
-              <h3 class="admin-card-title" style="color:var(--admin-danger);">⚠️ Low-Stock Alerts</h3>
-            </div>
-            <div id="lowStockListWrap">
-              <!-- Injected by dashboard.js -->
-            </div>
-          </div>
-
+        <div class="admin-metric-card">
+          <span class="metric-label">Payment Logs Count</span>
+          <span class="metric-value" id="metricPaymentLogsCount">0</span>
+          <span class="metric-change" id="metricPaymentLogsChange"></span>
         </div>
-
       </div>
-
     </main>
 
   </div>

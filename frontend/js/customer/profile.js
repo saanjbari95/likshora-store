@@ -1,4 +1,4 @@
-﻿/* =========================================================
+/* =========================================================
    LIKSHORA — Customer Profile Controller
    User info sync, personal info updates, address CRUD, order history,
    review submissions & session logout
@@ -208,23 +208,60 @@
     }
   }
 
-  function renderOrdersPage() {
+  async function renderOrdersPage() {
     const listWrap = document.getElementById("ordersContainer") || document.getElementById("ordersListWrap");
     const emptyNotice = document.getElementById("emptyOrdersState");
 
     if (!listWrap) return;
 
-    if (!orders || orders.length === 0) {
+    listWrap.innerHTML = `
+      <div style="text-align:center; padding:2.5em 0; color:var(--ink-soft);">
+        <p style="font-size:.92rem;">Fetching your order history...</p>
+      </div>
+    `;
+
+    let customerOrders = [];
+
+    // 1. Fetch real orders from backend API
+    if (window.OrderAPI && window.OrderAPI.getUserOrders) {
+      try {
+        const res = await window.OrderAPI.getUserOrders();
+        if (res && res.success && Array.isArray(res.data)) {
+          customerOrders = res.data;
+        }
+      } catch (err) {
+        console.warn("Could not fetch user orders from API:", err);
+      }
+    }
+
+    // 2. Fallback to local stored orders if API returned empty / unavailable
+    if ((!customerOrders || customerOrders.length === 0) && currentUser) {
+      const storedOrders = window.StorageUtils ? window.StorageUtils.readJSON(ORDERS_KEY, []) : [];
+      customerOrders = storedOrders.filter(function(o) {
+        return !o.user_id || !currentUser.id || String(o.user_id) === String(currentUser.id) || o.userEmail === currentUser.email;
+      });
+
+      const lastOrder = window.StorageUtils ? window.StorageUtils.readJSON("rv_last_order", null) : null;
+      if (lastOrder && customerOrders.length === 0) {
+        customerOrders = [lastOrder];
+      }
+    }
+
+    // Update Overview Stats order count
+    const statOrders = document.getElementById("statOrdersCount");
+    if (statOrders) statOrders.textContent = customerOrders.length;
+
+    if (!customerOrders || customerOrders.length === 0) {
       if (emptyNotice) {
         emptyNotice.classList.remove("hidden");
         listWrap.innerHTML = "";
       } else {
         listWrap.innerHTML = `
-          <div class="empty-cart-state" style="padding:2em 0; text-align:center;">
+          <div class="empty-cart-state" style="padding:2.5em 0; text-align:center;">
             <div class="empty-cart-icon"></div>
-            <h2 class="empty-cart-title">No orders placed yet</h2>
-            <p class="empty-cart-text">Explore our collection of handpicked kurtas to place your first order.</p>
-            <a href="../customer/products.html" class="btn btn-primary" style="margin-top:1em; display:inline-block;">Browse Catalog</a>
+            <h2 class="empty-cart-title" style="font-family:var(--font-display); font-size:1.3rem; margin-bottom:.4em;">No orders placed yet</h2>
+            <p class="empty-cart-text" style="color:var(--ink-soft); font-size:.88rem;">Explore our collection of handpicked kurtas to place your first order.</p>
+            <a href="../customer/products.html" class="btn btn-primary" style="margin-top:1.2em; display:inline-block; padding:.6em 1.4em;">Browse Catalog</a>
           </div>
         `;
       }
@@ -235,28 +272,113 @@
       emptyNotice.classList.add("hidden");
     }
 
-    listWrap.innerHTML = orders.map(function(order) {
-      const itemsList = (order.items || []).map(function(item) {
-        return `${window.Formatters ? window.Formatters.escapeHTML(item.name) : item.name} (x${item.qty})`;
-      }).join(", ");
+    listWrap.innerHTML = customerOrders.map(function(order) {
+      const orderNum = order.order_number || order.orderNumber || ("ORD-" + (order.id || "1001"));
 
-      const totalVal = window.Formatters ? window.Formatters.formatINR(order.grandTotal) : "₹" + order.grandTotal;
+      // Format Order Date
+      let orderDate = "Recent";
+      if (order.created_at) {
+        try {
+          const d = new Date(order.created_at);
+          orderDate = d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+        } catch (e) {
+          orderDate = order.created_at;
+        }
+      } else if (order.date) {
+        orderDate = order.date;
+      }
+
+      // Format Order Total
+      const totalVal = order.total_amount !== undefined ? order.total_amount : (order.grandTotal !== undefined ? order.grandTotal : 0);
+      const totalFormatted = window.Formatters ? window.Formatters.formatINR(totalVal) : "₹" + totalVal;
+
+      // Payment Method Display
+      let rawMethod = (order.payment_method || order.paymentMethod || "").toLowerCase();
+      let paymentLabel = "Cash on Delivery (COD)";
+      if (rawMethod.includes("online") || rawMethod.includes("razorpay")) {
+        paymentLabel = "Razorpay / Online Payment";
+      } else if (rawMethod.includes("cod")) {
+        paymentLabel = "Cash on Delivery (COD)";
+      } else if (rawMethod) {
+        paymentLabel = rawMethod.toUpperCase();
+      }
+
+      // Order Status Display
+      const statusRaw = order.order_status || order.status || "confirmed";
+      const statusFormatted = statusRaw.charAt(0).toUpperCase() + statusRaw.slice(1);
+
+      // Render Order Items
+      let itemsArray = order.items || order.order_items || [];
+      let itemsHTML = "";
+
+      if (itemsArray && itemsArray.length > 0) {
+        itemsHTML = itemsArray.map(function(item) {
+          const itemName = item.product_name || item.name || "Kurta Item";
+          const itemQty = item.quantity || item.qty || 1;
+          const itemPrice = item.unit_price !== undefined ? item.unit_price : (item.price !== undefined ? item.price : 0);
+          const itemPriceFormatted = window.Formatters ? window.Formatters.formatINR(itemPrice) : "₹" + itemPrice;
+          const itemSubtotal = item.subtotal !== undefined ? item.subtotal : (itemPrice * itemQty);
+          const itemSubtotalFormatted = window.Formatters ? window.Formatters.formatINR(itemSubtotal) : "₹" + itemSubtotal;
+
+          // Source Product Image Extraction
+          let rawImg = item.image_url || item.image || item.primary_image_url || "";
+          let imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawImg, true) : rawImg;
+
+          if (!imgPath) {
+            const storedProds = window.StorageUtils ? window.StorageUtils.readJSON("rv_products", []) : [];
+            const matchedProd = storedProds.find(function(p) { return p.id === item.product_id || p.sku === item.sku; });
+            if (matchedProd && matchedProd.image) {
+              imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(matchedProd.image, true) : matchedProd.image;
+            }
+          }
+
+          if (!imgPath) {
+            imgPath = "../../assets/images/products/product-kurti-1.jpg";
+          }
+
+          return `
+            <div style="display:flex; align-items:center; gap:1em; padding:.7em 0; border-bottom:1px dashed var(--sand-deep);">
+              <div style="width:52px; height:66px; border-radius:6px; overflow:hidden; flex-shrink:0; background:var(--sand-deep); border:1px solid var(--stone);">
+                <img src="${imgPath}" alt="${window.Formatters ? window.Formatters.escapeHTML(itemName) : itemName}" style="width:100%; height:100%; object-fit:cover; display:block;">
+              </div>
+              <div style="flex:1; min-width:0;">
+                <h5 style="margin:0 0 .2em; font-size:.92rem; font-family:var(--font-display); color:var(--ink); line-height:1.2;">${window.Formatters ? window.Formatters.escapeHTML(itemName) : itemName}</h5>
+                <p style="margin:0; font-size:.82rem; color:var(--ink-soft);">Qty: <strong>${itemQty}</strong> &bull; ${itemPriceFormatted} each</p>
+              </div>
+              <div style="text-align:right; font-size:.88rem; font-weight:600; color:var(--ink); white-space:nowrap;">
+                ${itemSubtotalFormatted}
+              </div>
+            </div>
+          `;
+        }).join("");
+      } else {
+        itemsHTML = `<p style="font-size:.88rem; color:var(--ink-soft); margin:0;">Order details saved successfully.</p>`;
+      }
 
       return `
-        <div class="checkout-section-box" style="margin-bottom:1.2em; border:1px solid var(--stone); border-radius:var(--radius-sm); padding:1.2em; background:var(--white);">
+        <div class="checkout-section-box" style="margin-bottom:1.4em; border:1px solid var(--stone); border-radius:var(--radius-sm); padding:1.2em; background:var(--white); box-shadow:0 2px 10px rgba(52,11,16,0.04);">
           <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--sand-deep); padding-bottom:.8em; margin-bottom:.8em; flex-wrap:wrap; gap:.5em;">
             <div>
-              <h4 style="margin:0; font-size:1.05rem; font-family:var(--font-display);">Order #${window.Formatters ? window.Formatters.escapeHTML(order.orderNumber) : order.orderNumber}</h4>
-              <span style="font-size:.78rem; color:var(--ink-soft);">${order.date || 'Recent'}</span>
+              <h4 style="margin:0 0 .2em; font-size:1.05rem; font-family:var(--font-display); color:var(--ink);">Order #${window.Formatters ? window.Formatters.escapeHTML(orderNum) : orderNum}</h4>
+              <span style="font-size:.78rem; color:var(--ink-soft);">Placed on ${orderDate}</span>
             </div>
-            <div>
-              <span class="tracking-status-badge" style="background:var(--sand-deep); padding:.2em .6em; font-size:.78rem; border-radius:var(--radius-xs); font-weight:600;">${order.status || 'Paid & Confirmed'}</span>
-              <span style="font-family:var(--font-display); font-size:1.1rem; color:var(--gold); margin-left:.6em;">${totalVal}</span>
+            <div style="text-align:right;">
+              <span class="tracking-status-badge" style="background:var(--sand-deep); color:var(--ink); padding:.25em .65em; font-size:.78rem; border-radius:var(--radius-xs); font-weight:600; border:1px solid var(--stone);">${statusFormatted}</span>
+              <div style="font-family:var(--font-display); font-size:1.15rem; color:var(--gold); font-weight:600; margin-top:.2em;">${totalFormatted}</div>
             </div>
           </div>
-          <p style="font-size:.88rem; color:var(--ink-soft); margin:0 0 1em;"><strong>Items:</strong> ${itemsList}</p>
-          <div style="display:flex; gap:1em;">
-            <a href="../customer/order-tracking.html?order=${order.orderNumber}" class="btn btn-outline" style="padding:.4em 1em; font-size:.82rem;">Track Package &rarr;</a>
+          
+          <div style="margin-bottom:.8em;">
+            ${itemsHTML}
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:.8em; padding-top:.6em; border-top:1px solid var(--sand-deep); flex-wrap:wrap; gap:.6em;">
+            <div style="font-size:.82rem; color:var(--ink-soft);">
+              Payment Method: <strong style="color:var(--ink);">${paymentLabel}</strong>
+            </div>
+            <div>
+              <a href="../customer/order-tracking.html?order=${orderNum}" class="btn btn-outline" style="padding:.35em .9em; font-size:.82rem;">Track Package &rarr;</a>
+            </div>
           </div>
         </div>
       `;

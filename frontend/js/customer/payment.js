@@ -41,9 +41,12 @@ window.PaymentProviderSimulation = (function () {
     if (!checkoutInfo || !checkoutInfo.items || checkoutInfo.items.length === 0) {
       const buyNowItem = window.StorageUtils ? window.StorageUtils.readJSON("rv_buy_now_item", null) : null;
       if (buyNowItem) {
+        const currentUser = window.StorageUtils ? window.StorageUtils.readJSON("rv_current_user", null) : null;
+        const savedAddrs = window.StorageUtils ? window.StorageUtils.readJSON("rv_addresses", []) : [];
+        const userAddr = savedAddrs.find(function(a) { return a.isDefault; }) || savedAddrs[0] || { recipient: currentUser ? currentUser.name : "Customer", street: "", city: "", state: "", pincode: "" };
         checkoutInfo = {
-          contact: { name: "Customer", email: "customer@example.com", phone: "9876543210" },
-          address: { recipient: "Valued Customer", street: "Flat 402, Lotus Apartments, MG Road", city: "Bengaluru", state: "Karnataka", pincode: "560001" },
+          contact: { name: currentUser ? currentUser.name : "Customer", email: currentUser ? currentUser.email : "", phone: currentUser ? currentUser.phone : "" },
+          address: userAddr,
           shippingFee: 0,
           subtotal: buyNowItem.price * (buyNowItem.qty || 1),
           grandTotal: buyNowItem.price * (buyNowItem.qty || 1),

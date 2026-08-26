@@ -12,21 +12,20 @@
   let currentUser = window.StorageUtils ? window.StorageUtils.readJSON(USER_KEY, null) : null;
   let selectedShippingFee = 0;
 
-  const DEFAULT_ADDRESSES = [
-    {
-      id: "addr_1",
-      name: "Customer Home",
-      recipient: currentUser ? currentUser.name : "Ananya Sharma",
-      phone: currentUser ? currentUser.phone : "9876543210",
-      street: "Flat 402, Lotus Apartments, MG Road",
-      city: "Bengaluru",
-      state: "Karnataka",
-      pincode: "560001"
+  function loadCustomerAddresses() {
+    let saved = window.StorageUtils ? window.StorageUtils.readJSON("rv_addresses", []) : [];
+    if ((!saved || saved.length === 0) && currentUser && currentUser.email) {
+      saved = window.StorageUtils ? window.StorageUtils.readJSON("rv_addresses_" + currentUser.email, []) : [];
     }
-  ];
+    return Array.isArray(saved) ? saved : [];
+  }
 
-  let addresses = DEFAULT_ADDRESSES;
-  let selectedAddressId = "addr_1";
+  let addresses = loadCustomerAddresses();
+  let selectedAddressId = (function() {
+    if (!addresses || addresses.length === 0) return null;
+    const def = addresses.find(function(a) { return a.isDefault; });
+    return def ? def.id : addresses[0].id;
+  })();
 
   const DEFAULT_CATALOG = [
     { id: "AK01", sku: "AK01-RUST", name: "Rust Bell-Sleeve Printed Kurti", price: 2299, was: 2799, category: "kurtis", stock: 3, rating: 4.8, status: "Active", description: "Breathable 100% cotton printed kurti with bell sleeves.", image: "../../assets/images/products/product-kurti-1.jpg" },
@@ -109,17 +108,36 @@
 
   function renderAddresses() {
     const wrap = document.getElementById("addressCardsWrap");
+    const newAddressBox = document.getElementById("newAddressBox");
     if (!wrap) return;
+
+    addresses = loadCustomerAddresses();
+
+    if (!selectedAddressId && addresses.length > 0) {
+      const def = addresses.find(function(a) { return a.isDefault; }) || addresses[0];
+      selectedAddressId = def ? def.id : null;
+    }
+
+    if (addresses.length === 0) {
+      wrap.innerHTML = `
+        <div style="padding:1em 1.2em; border:1px dashed var(--stone); border-radius:var(--radius-sm); background:var(--sand-deep); margin-bottom:1em; font-size:.88rem; color:var(--ink-soft);">
+          No saved delivery addresses found. Please add a new address below.
+        </div>
+      `;
+      if (newAddressBox) newAddressBox.classList.remove("hidden");
+      return;
+    }
 
     wrap.innerHTML = addresses.map(function (addr) {
       const isSelected = addr.id === selectedAddressId;
+      const fullStreet = addr.street + (addr.flat ? ", " + addr.flat : "");
       return `
         <label class="address-card ${isSelected ? 'selected' : ''}" data-addr-id="${addr.id}">
           <input type="radio" name="addressSelection" value="${addr.id}" ${isSelected ? 'checked' : ''}>
           <div class="address-details">
-            <h4>${window.Formatters.escapeHTML(addr.name)} — ${window.Formatters.escapeHTML(addr.recipient)}</h4>
-            <p>${window.Formatters.escapeHTML(addr.street)}, ${window.Formatters.escapeHTML(addr.city)}, ${window.Formatters.escapeHTML(addr.state)} - ${window.Formatters.escapeHTML(addr.pincode)}</p>
-            <p style="margin-top:.2em; font-size:.78rem; color:var(--ink-soft);">Mobile: +91 ${window.Formatters.escapeHTML(addr.phone)}</p>
+            <h4>${window.Formatters ? window.Formatters.escapeHTML(addr.name || 'Address') : (addr.name || 'Address')} — ${window.Formatters ? window.Formatters.escapeHTML(addr.recipient || (currentUser ? currentUser.name : 'Customer')) : (addr.recipient || 'Customer')}</h4>
+            <p>${window.Formatters ? window.Formatters.escapeHTML(fullStreet) : fullStreet}, ${window.Formatters ? window.Formatters.escapeHTML(addr.city) : addr.city}, ${window.Formatters ? window.Formatters.escapeHTML(addr.state) : addr.state} - ${window.Formatters ? window.Formatters.escapeHTML(addr.pincode) : addr.pincode}</p>
+            <p style="margin-top:.2em; font-size:.78rem; color:var(--ink-soft);">Mobile: +91 ${window.Formatters ? window.Formatters.escapeHTML(addr.phone || (currentUser ? currentUser.phone : '')) : (addr.phone || '')}</p>
           </div>
         </label>
       `;
@@ -134,6 +152,7 @@
   }
 
   function saveCheckoutInfoAndProceed() {
+    addresses = loadCustomerAddresses();
     const selectedAddr = addresses.find(function (a) { return a.id === selectedAddressId; });
     const emailInput = document.getElementById("contactEmail");
     const nameInput = document.getElementById("contactName");
@@ -144,7 +163,9 @@
     const contactPhone = phoneInput ? phoneInput.value.trim() : "9876543210";
 
     if (!selectedAddr) {
-      if (window.Toast) window.Toast.show("Please select a delivery address");
+      if (window.Toast) window.Toast.show("Please add and select a delivery address");
+      const newAddressBox = document.getElementById("newAddressBox");
+      if (newAddressBox) newAddressBox.classList.remove("hidden");
       return;
     }
 
@@ -210,7 +231,8 @@
         const city = document.getElementById("newCity").value.trim();
         const state = document.getElementById("newState").value.trim();
         const pincode = document.getElementById("newPincode").value.trim();
-        const recipient = document.getElementById("newRecipient").value.trim();
+        const recipientInput = document.getElementById("newRecipient");
+        const recipient = recipientInput ? recipientInput.value.trim() : (currentUser ? currentUser.name : "Customer");
 
         if (!street || !city || !state || !pincode) {
           if (window.Toast) window.Toast.show("Please fill out required address fields");
@@ -219,20 +241,27 @@
 
         const newAddr = {
           id: window.Helpers ? window.Helpers.uid("addr") : "addr_" + Date.now(),
-          name: "New Address",
+          name: "Delivery Address",
           recipient: recipient || (currentUser ? currentUser.name : "Customer"),
           phone: currentUser ? currentUser.phone : "9876543210",
           street: street,
           city: city,
           state: state,
-          pincode: pincode
+          pincode: pincode,
+          isDefault: addresses.length === 0
         };
 
         addresses.push(newAddr);
+        if (window.StorageUtils) {
+          window.StorageUtils.writeJSON("rv_addresses", addresses);
+          if (currentUser && currentUser.email) {
+            window.StorageUtils.writeJSON("rv_addresses_" + currentUser.email, addresses);
+          }
+        }
         selectedAddressId = newAddr.id;
         renderAddresses();
-        newAddressBox.classList.add("hidden");
-        if (window.Toast) window.Toast.show("Address added!");
+        if (newAddressBox) newAddressBox.classList.add("hidden");
+        if (window.Toast) window.Toast.show("New address saved and selected!");
       });
     }
 

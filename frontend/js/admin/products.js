@@ -86,9 +86,10 @@
               <button type="button" class="btn-admin-danger" style="padding:.3em .6em; font-size:.76rem;" data-delete="${p.id}">Delete</button>
             </div>
           </td>
-        </tr>
-      `;
-    }).join("  async function loadProductsFromAPI() {
+    }).join("");
+  }
+
+  async function loadProductsFromAPI() {
     if (window.AdminAPI && window.AdminAPI.getAdminProducts) {
       try {
         const res = await window.AdminAPI.getAdminProducts();
@@ -384,33 +385,66 @@
 
     const imageContainer = document.getElementById("productImageList");
     if (imageContainer) {
+      async function processProductFile(file, index) {
+        if (!file || isNaN(index) || !imageState[index]) return;
+        if (window.AdminAPI && window.AdminAPI.uploadImage) {
+          const uploadRes = await window.AdminAPI.uploadImage(file);
+          if (uploadRes.success && uploadRes.data && uploadRes.data.url) {
+            const uploadedUrl = uploadRes.data.url;
+            imageState[index].url = uploadedUrl;
+            const input = imageContainer.querySelector(`.image-url-input[data-index="${index}"]`);
+            if (input) input.value = uploadedUrl;
+            testImageURL(index);
+            if (window.Toast) window.Toast.show(`Image uploaded successfully!`);
+            return;
+          }
+        }
+        const reader = new FileReader();
+        reader.onload = function(event) {
+          const dataUrl = event.target.result;
+          imageState[index].url = dataUrl;
+          const input = imageContainer.querySelector(`.image-url-input[data-index="${index}"]`);
+          if (input) input.value = dataUrl;
+          testImageURL(index);
+        };
+        reader.readAsDataURL(file);
+      }
+
       // File input listener with backend image upload API call
       imageContainer.addEventListener("change", async function(e) {
         if (e.target.classList.contains("image-file-input")) {
           const file = e.target.files && e.target.files[0];
           const index = parseInt(e.target.dataset.index, 10);
-          if (file && !isNaN(index) && imageState[index]) {
-            if (window.AdminAPI && window.AdminAPI.uploadImage) {
-              const uploadRes = await window.AdminAPI.uploadImage(file);
-              if (uploadRes.success && uploadRes.data && uploadRes.data.url) {
-                const uploadedUrl = uploadRes.data.url;
-                imageState[index].url = uploadedUrl;
-                const input = imageContainer.querySelector(`.image-url-input[data-index="${index}"]`);
-                if (input) input.value = uploadedUrl;
-                testImageURL(index);
-                if (window.Toast) window.Toast.show(`Image uploaded successfully!`);
-                return;
-              }
-            }
-            const reader = new FileReader();
-            reader.onload = function(event) {
-              const dataUrl = event.target.result;
-              imageState[index].url = dataUrl;
-              const input = imageContainer.querySelector(`.image-url-input[data-index="${index}"]`);
-              if (input) input.value = dataUrl;
-              testImageURL(index);
-            };
-            reader.readAsDataURL(file);
+          await processProductFile(file, index);
+        }
+      });
+
+      imageContainer.addEventListener("dragover", function(e) {
+        const card = e.target.closest(".admin-image-card");
+        if (card) {
+          e.preventDefault();
+          card.style.borderColor = "var(--admin-gold)";
+          card.style.background = "rgba(200,155,60,0.06)";
+        }
+      });
+
+      imageContainer.addEventListener("dragleave", function(e) {
+        const card = e.target.closest(".admin-image-card");
+        if (card) {
+          card.style.borderColor = "var(--admin-border)";
+          card.style.background = "var(--white)";
+        }
+      });
+
+      imageContainer.addEventListener("drop", async function(e) {
+        const card = e.target.closest(".admin-image-card");
+        if (card) {
+          e.preventDefault();
+          card.style.borderColor = "var(--admin-border)";
+          card.style.background = "var(--white)";
+          const index = parseInt(card.dataset.cardIndex, 10);
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+            await processProductFile(e.dataTransfer.files[0], index);
           }
         }
       });

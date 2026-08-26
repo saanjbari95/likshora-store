@@ -172,6 +172,18 @@ window.AdminAPI = (function() {
 
     deleteReview: async function(id) {
       return await window.APIClient.delete(`/admin/reviews/${id}`);
+    },
+
+    getAdminProfile: async function() {
+      return await window.APIClient.get("/admin/profile");
+    },
+
+    updateAdminProfile: async function(profileData) {
+      return await window.APIClient.put("/admin/profile", profileData);
+    },
+
+    updateAdminPassword: async function(passwordData) {
+      return await window.APIClient.put("/admin/password", passwordData);
     }
   };
 })();

@@ -3,6 +3,9 @@
    Cart drawer, overlays, modals, toasts & media queries
    ========================================================= */
 
+/* Mobile Bottom Navigation default hidden on desktop/tablet */
+.mobile-bottom-nav { display: none; }
+
 /* ---------- Cart Drawer ---------- */
 .drawer-overlay {
   position: fixed; inset: 0;
@@ -640,26 +643,84 @@ main, section, .pdp-layout, .cart-page-layout, .checkout-layout, .profile-page-l
     flex-shrink: 0;
   }
 
-  /* Resized Header Action Buttons for Small Screens */
+  /* Mobile Action Bar: Hide top header actions and move to floating bottom navigation bar */
   .header-actions {
-    flex-shrink: 0;
-    gap: .2em;
+    display: none !important;
   }
-  .icon-btn {
-    width: 34px;
-    height: 34px;
+
+  .mobile-bottom-nav {
+    display: flex !important;
+    position: fixed !important;
+    bottom: 16px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: min(340px, calc(100vw - 32px)) !important;
+    height: 54px !important;
+    background: var(--ink, #442300) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 8px 26px rgba(52, 11, 16, 0.45);
+    z-index: 9999 !important;
+    align-items: center !important;
+    justify-content: space-around !important;
+    padding: 0 12px !important;
+    box-sizing: border-box !important;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .mobile-bottom-nav .mobile-nav-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    color: rgba(251, 248, 243, 0.65);
+    width: 44px;
+    height: 44px;
     padding: 0;
+    cursor: pointer;
+    border-radius: 12px;
+    transition: color 0.2s var(--ease), background 0.2s var(--ease);
   }
-  .icon-btn svg {
-    width: 17px;
-    height: 17px;
+
+  .mobile-bottom-nav .mobile-nav-btn svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
-  .cart-count {
-    width: 15px;
-    height: 15px;
-    font-size: .55rem;
-    top: 0;
-    right: 0;
+
+  .mobile-bottom-nav .mobile-nav-btn.active {
+    color: #FFFFFF !important;
+  }
+
+  .mobile-bottom-nav .mobile-nav-btn.active svg {
+    stroke: #FFFFFF !important;
+  }
+
+  .mobile-bottom-nav .mobile-nav-btn .user-avatar {
+    width: 26px;
+    height: 26px;
+    font-size: 0.68rem;
+  }
+
+  .mobile-bottom-nav .cart-count {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    background: var(--rust, #A84E33);
+    color: #FFFFFF;
+    font-size: 0.58rem;
+    font-weight: 700;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   /* Shop / Products Section Horizontal Sliding/Scrolling System for Small Screens */

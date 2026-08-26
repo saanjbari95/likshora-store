@@ -63,13 +63,29 @@
       const orderId = o.id || orderNum;
       const custName = o.user ? o.user.name : (o.contact ? o.contact.name : "Customer");
       const custEmail = o.user ? o.user.email : (o.contact ? o.contact.email : "");
-      const totalAmount = o.total_amount !== undefined ? o.total_amount : o.grandTotal;
-      const orderStatus = o.order_status || o.status || "Processing";
-      const paymentStatus = o.payment_status || "Paid";
+      const totalAmount = o.total_amount !== undefined ? o.total_amount : (o.grand_total !== undefined ? o.grand_total : (o.grandTotal || 0));
 
-      let statusPillClass = "pending";
-      if (orderStatus === "Delivered" || orderStatus === "delivered") statusPillClass = "success";
-      if (orderStatus === "Processing" || orderStatus === "confirmed") statusPillClass = "alert";
+      // Extract product summary
+      const items = o.items || o.order_items || [];
+      let productSummary = "Kurti Collection";
+      if (items.length > 0) {
+        const firstItemName = items[0].product ? items[0].product.name : (items[0].name || items[0].product_name || "Product");
+        productSummary = items.length > 1 ? `${firstItemName} +${items.length - 1} more` : firstItemName;
+      }
+
+      // Extract payment method
+      let payMethod = o.payment_method || (o.payments && o.payments.length > 0 ? o.payments[0].payment_method : "Prepaid");
+      payMethod = String(payMethod).toUpperCase();
+
+      // Extract shipping address
+      let addrStr = "Address on file";
+      if (o.shipping_address_line1) {
+        addrStr = `${o.shipping_address_line1}, ${o.shipping_city || ""}`.replace(/,\s*$/, "");
+      } else if (o.shipping_address_snapshot) {
+        addrStr = o.shipping_address_snapshot;
+      } else if (o.address) {
+        addrStr = typeof o.address === 'string' ? o.address : `${o.address.street || o.address.address_line1 || ""}, ${o.address.city || ""}`;
+      }
 
       return `
         <tr data-id="${orderNum}">
@@ -80,10 +96,10 @@
               <p style="margin:0; font-size:.74rem; color:var(--admin-ink-soft);">${window.Formatters.escapeHTML(custEmail)}</p>
             </div>
           </td>
-          <td style="color:var(--admin-ink-soft); font-size:.82rem;">${o.created_at ? new Date(o.created_at).toLocaleDateString("en-IN") : (o.date || 'Today')}</td>
+          <td><span style="font-size:.86rem; color:var(--admin-ink);">${window.Formatters.escapeHTML(productSummary)}</span></td>
           <td style="font-weight:600;">${window.Formatters.formatINR(totalAmount)}</td>
-          <td><span class="status-pill success">${window.Formatters.escapeHTML(paymentStatus)}</span></td>
-          <td><span class="status-pill ${statusPillClass}">${window.Formatters.escapeHTML(orderStatus)}</span></td>
+          <td><span class="status-pill success" style="font-size:.76rem;">${window.Formatters.escapeHTML(payMethod)}</span></td>
+          <td style="font-size:.82rem; color:var(--admin-ink-soft); max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${window.Formatters.escapeHTML(addrStr)}">${window.Formatters.escapeHTML(addrStr)}</td>
           <td style="text-align:right;">
             <a href="order-details.html?id=${orderId}" class="btn-admin-secondary" style="padding:.3em .7em; font-size:.78rem; text-decoration:none;">View Details &rarr;</a>
           </td>

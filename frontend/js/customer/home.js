@@ -42,12 +42,14 @@
     }
 
     grid.innerHTML = catList.map(function(cat) {
+      const imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(cat.image, false) : cat.image;
+      const fallbackSrc = "assets/images/products/product-kurti-1.jpg";
       return `
         <a href="pages/customer/products.html?category=${cat.id}" class="category-card" data-category="${cat.id}">
-          <img src="${cat.image}" alt="${cat.name}">
+          <img src="${imgPath}" alt="${window.Formatters ? window.Formatters.escapeHTML(cat.name) : cat.name}" onerror="this.onerror=null; this.src='${fallbackSrc}';">
           <div class="category-overlay">
-            <h3 class="category-title">${cat.name}</h3>
-            <p class="category-count">${cat.count}</p>
+            <h3 class="category-title">${window.Formatters ? window.Formatters.escapeHTML(cat.name) : cat.name}</h3>
+            <p class="category-count">${window.Formatters ? window.Formatters.escapeHTML(cat.count) : cat.count}</p>
           </div>
         </a>
       `;
@@ -366,12 +368,12 @@
       if (heroSlidesWrap) {
         heroSlidesWrap.innerHTML = siteContent.heroSlides.map(function(slide, idx) {
           let src = slide.image || slide.image_url;
-          if (src && !src.startsWith("http") && !src.startsWith("data:") && !src.startsWith("../")) {
-            src = "../../" + src;
-          }
+          src = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(src, false) : src;
+          const fallbackNum = [1, 2, 4, 7][idx % 4] || 1;
+          const fallbackSrc = `assets/images/products/model-photo-${fallbackNum}.jpg`;
           return `
             <div class="hero-slide ${idx === 0 ? 'active' : ''}">
-              <img src="${src}" alt="${window.Formatters ? window.Formatters.escapeHTML(slide.caption || '') : (slide.caption || '')}">
+              <img src="${src}" alt="${window.Formatters ? window.Formatters.escapeHTML(slide.caption || '') : (slide.caption || '')}" onerror="this.onerror=null; this.src='${fallbackSrc}';">
             </div>
           `;
         }).join("");
@@ -391,14 +393,13 @@
       const marqueeTrack = document.getElementById("marqueeTrack");
       if (marqueeTrack) {
         const slots = siteContent.rotatingModels.concat(siteContent.rotatingModels);
-        marqueeTrack.innerHTML = slots.map(function(mod) {
+        marqueeTrack.innerHTML = slots.map(function(mod, idx) {
           let src = mod.image || mod.image_url;
-          if (src && !src.startsWith("http") && !src.startsWith("data:") && !src.startsWith("../")) {
-            src = "../../" + src;
-          }
+          src = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(src, false) : src;
+          const fallbackSrc = "assets/images/products/model-photo-1.jpg";
           return `
             <div class="marquee-slot">
-              <img src="${src}" alt="${window.Formatters ? window.Formatters.escapeHTML(mod.name || '') : (mod.name || '')}">
+              <img src="${src}" alt="${window.Formatters ? window.Formatters.escapeHTML(mod.name || '') : (mod.name || '')}" onerror="this.onerror=null; this.src='${fallbackSrc}';">
             </div>
           `;
         }).join("");
@@ -530,7 +531,9 @@
         if (window.StorageUtils) {
           window.StorageUtils.writeJSON("rv_cart", cart);
         }
-        renderCart();
+        if (typeof window.renderCart === "function") window.renderCart();
+        else renderCart();
+        window.dispatchEvent(new Event("cartUpdated"));
       });
     }
 

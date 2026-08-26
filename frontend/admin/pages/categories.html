@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -122,14 +122,10 @@
         <input type="text" id="newCatSlug" class="auth-input" placeholder="e.g. dupattas">
       </label>
 
-      <label class="auth-label">Category Image Preset
-        <select id="newCatImagePreset" class="auth-input">
-          <option value="../../assets/images/products/product-kurti-1.jpg">Rust Kurti Banner</option>
-          <option value="../../assets/images/products/product-kurti-2.jpg">Maroon Paisley Banner</option>
-          <option value="../../assets/images/products/product-kurti-3.jpg">Black Cami Banner</option>
-          <option value="../../assets/images/products/product-kurti-5.jpg">Black Gold Banner</option>
-        </select>
+      <label class="auth-label">Category Banner Image
+        <input type="file" id="newCatImageFile" class="auth-input" accept="image/*" style="padding:.5em;">
       </label>
+      <div id="newCatImagePreview" style="display:flex; gap:.6em; flex-wrap:wrap; margin-top:.2em; margin-bottom:.5em;"></div>
 
       <label class="auth-label">Status
         <select id="newCatStatus" class="auth-input">
@@ -162,22 +158,13 @@
         <input type="text" id="editCatSlug" class="auth-input">
       </label>
 
-      <!-- Category Multi-Image Browse Input & Previews -->
-      <label class="auth-label">Category Images (Select multiple images using Browse)
-        <input type="file" id="editCatImageFiles" class="auth-input" multiple accept="image/*" style="padding:.5em;">
+      <!-- Category Image File Input & Preview -->
+      <label class="auth-label">Category Banner Image (File Browse / Drag &amp; Drop)
+        <input type="file" id="editCatImageFiles" class="auth-input" accept="image/*" style="padding:.5em;">
       </label>
       <div id="editCatImagePreviews" style="display:flex; gap:.6em; flex-wrap:wrap; margin-top:.2em; margin-bottom:.5em;">
-        <!-- Live previews injected by categories.js -->
+        <!-- Live preview injected by categories.js -->
       </div>
-
-      <label class="auth-label">Category Image Preset
-        <select id="editCatImagePreset" class="auth-input">
-          <option value="../../assets/images/products/product-kurti-1.jpg">Rust Kurti Banner</option>
-          <option value="../../assets/images/products/product-kurti-2.jpg">Maroon Paisley Banner</option>
-          <option value="../../assets/images/products/product-kurti-3.jpg">Black Cami Banner</option>
-          <option value="../../assets/images/products/product-kurti-5.jpg">Black Gold Banner</option>
-        </select>
-      </label>
 
       <label class="auth-label">Status
         <select id="editCatStatus" class="auth-input">

@@ -16,7 +16,11 @@ def is_allowed_file(filename: str, mimetype: str) -> bool:
     if "." not in filename:
         return False
     ext = filename.rsplit(".", 1)[1].lower()
-    return ext in ALLOWED_EXTENSIONS and mimetype.lower() in ALLOWED_MIME_TYPES
+    if ext not in ALLOWED_EXTENSIONS:
+        return False
+    if not mimetype or mimetype.lower() == "application/octet-stream":
+        return True
+    return mimetype.lower() in ALLOWED_MIME_TYPES or mimetype.lower().startswith("image/")
 
 
 @api_v1.route("/admin/upload", methods=["POST"])

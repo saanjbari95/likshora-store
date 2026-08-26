@@ -66,8 +66,19 @@ def serialize_order(order: Order, include_items: bool = True) -> dict:
     } if active_shipment else None
 
     if include_items:
-        res["items"] = [
-            {
+        items_list = []
+        for item in order.order_items:
+            img_url = None
+            if item.product:
+                if hasattr(item.product, "images") and item.product.images:
+                    primary = next((i for i in item.product.images if getattr(i, "is_primary", False)), item.product.images[0])
+                    img_url = getattr(primary, "image_url", None)
+                if not img_url and hasattr(item.product, "primary_image_url"):
+                    img_url = getattr(item.product, "primary_image_url", None)
+                if not img_url and hasattr(item.product, "image"):
+                    img_url = getattr(item.product, "image", None)
+
+            items_list.append({
                 "id": item.id,
                 "product_id": item.product_id,
                 "product_name": item.product_name,
@@ -75,9 +86,10 @@ def serialize_order(order: Order, include_items: bool = True) -> dict:
                 "quantity": item.quantity,
                 "unit_price": float(item.unit_price),
                 "subtotal": float(item.subtotal),
-            }
-            for item in order.order_items
-        ]
+                "image_url": img_url,
+                "image": img_url,
+            })
+        res["items"] = items_list
         res["item_count"] = sum(item.quantity for item in order.order_items)
 
     return res

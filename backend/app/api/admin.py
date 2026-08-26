@@ -120,6 +120,12 @@ def get_admin_dashboard():
     # 6. Pending Orders count
     pending_orders = Order.query.filter_by(status="pending").count()
 
+    # 7. Shipping & Logistics Count
+    shipping_count = db.session.query(func.count(Shipment.id)).scalar() or 0
+
+    # 8. Payment Logs Count
+    payment_logs_count = db.session.query(func.count(Payment.id)).scalar() or 0
+
     return jsonify({
         "success": True,
         "data": {
@@ -129,7 +135,96 @@ def get_admin_dashboard():
             "total_products": total_products,
             "low_stock_products": low_stock_products,
             "pending_orders": pending_orders,
+            "shipping_count": shipping_count,
+            "payment_logs_count": payment_logs_count,
         }
+    }), 200
+
+
+@api_v1.route("/admin/profile", methods=["GET"])
+@require_admin
+def get_admin_profile():
+    """Retrieve current authenticated admin profile details."""
+    admin_user = g.current_user
+    if not admin_user:
+        raise APIException("Admin account not found", status_code=404, code="USER_NOT_FOUND")
+    return jsonify({
+        "success": True,
+        "data": {
+            "id": admin_user.id,
+            "name": admin_user.name,
+            "email": admin_user.email,
+            "phone": admin_user.phone,
+            "role": admin_user.role,
+        }
+    }), 200
+
+
+@api_v1.route("/admin/profile", methods=["PUT"])
+@require_admin
+def update_admin_profile():
+    """Update current authenticated admin profile details (name, email, phone)."""
+    admin_user = g.current_user
+    if not admin_user:
+        raise APIException("Admin account not found", status_code=404, code="USER_NOT_FOUND")
+
+    data = request.get_json() or {}
+    name = (data.get("name") or "").strip()
+    email = (data.get("email") or "").strip().lower()
+    phone = (data.get("phone") or "").strip()
+
+    if name:
+        admin_user.name = name
+    if email:
+        existing = User.query.filter(User.email == email, User.id != admin_user.id).first()
+        if existing:
+            raise APIException("Email address is already in use", status_code=400, code="EMAIL_EXISTS")
+        admin_user.email = email
+    if phone:
+        admin_user.phone = phone
+
+    db.session.commit()
+
+    return jsonify({
+        "success": True,
+        "message": "Admin profile updated successfully",
+        "data": {
+            "id": admin_user.id,
+            "name": admin_user.name,
+            "email": admin_user.email,
+            "phone": admin_user.phone,
+            "role": admin_user.role,
+        }
+    }), 200
+
+
+@api_v1.route("/admin/password", methods=["PUT"])
+@require_admin
+def update_admin_password():
+    """Update current authenticated admin password securely."""
+    admin_user = g.current_user
+    if not admin_user:
+        raise APIException("Admin account not found", status_code=404, code="USER_NOT_FOUND")
+
+    data = request.get_json() or {}
+    current_password = data.get("current_password") or ""
+    new_password = data.get("new_password") or ""
+
+    if not current_password or not new_password:
+        raise APIException("Current password and new password are required", status_code=400, code="VALIDATION_ERROR")
+
+    if len(new_password) < 6:
+        raise APIException("New password must be at least 6 characters long", status_code=400, code="WEAK_PASSWORD")
+
+    if admin_user.password_hash and not check_password_hash(admin_user.password_hash, current_password):
+        raise APIException("Current password is incorrect", status_code=400, code="INVALID_PASSWORD")
+
+    admin_user.password_hash = generate_password_hash(new_password)
+    db.session.commit()
+
+    return jsonify({
+        "success": True,
+        "message": "Password updated successfully"
     }), 200
 
 

@@ -100,7 +100,66 @@
     }).join("");
   }
 
+  let addCategoryImageUrl = "";
+
   function initAddCategoryModal() {
+    const fileInput = document.getElementById("newCatImageFile");
+    if (fileInput) {
+      async function processCategoryFile(file) {
+        if (!file) return;
+        if (window.AdminAPI && window.AdminAPI.uploadImage) {
+          const uploadRes = await window.AdminAPI.uploadImage(file);
+          if (uploadRes.success && uploadRes.data && uploadRes.data.url) {
+            addCategoryImageUrl = uploadRes.data.url;
+            const previewWrap = document.getElementById("newCatImagePreview");
+            if (previewWrap) {
+              previewWrap.innerHTML = `
+                <div style="width:60px; aspect-ratio:3/4; border-radius:4px; overflow:hidden; border:1px solid var(--admin-border);">
+                  <img src="${addCategoryImageUrl}" style="width:100%; height:100%; object-fit:cover;">
+                </div>
+              `;
+            }
+            if (window.Toast) window.Toast.show("Category banner image uploaded!");
+            return;
+          }
+        }
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+          addCategoryImageUrl = evt.target.result;
+          const previewWrap = document.getElementById("newCatImagePreview");
+          if (previewWrap) {
+            previewWrap.innerHTML = `
+              <div style="width:60px; aspect-ratio:3/4; border-radius:4px; overflow:hidden; border:1px solid var(--admin-border);">
+                <img src="${addCategoryImageUrl}" style="width:100%; height:100%; object-fit:cover;">
+              </div>
+            `;
+          }
+          if (window.Toast) window.Toast.show("Category banner image loaded!");
+        };
+        reader.readAsDataURL(file);
+      }
+
+      fileInput.addEventListener("change", async function() {
+        if (!fileInput.files || !fileInput.files.length) return;
+        await processCategoryFile(fileInput.files[0]);
+      });
+
+      fileInput.addEventListener("dragover", function(e) {
+        e.preventDefault();
+        fileInput.style.borderColor = "var(--admin-gold)";
+      });
+      fileInput.addEventListener("dragleave", function(e) {
+        fileInput.style.borderColor = "var(--admin-border)";
+      });
+      fileInput.addEventListener("drop", async function(e) {
+        e.preventDefault();
+        fileInput.style.borderColor = "var(--admin-border)";
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          await processCategoryFile(e.dataTransfer.files[0]);
+        }
+      });
+    }
+
     const saveBtn = document.getElementById("saveNewCategoryBtn");
     if (!saveBtn) return;
 
@@ -108,7 +167,6 @@
       const name = document.getElementById("newCatName").value.trim();
       const slug = document.getElementById("newCatSlug").value.trim().toLowerCase();
       const desc = document.getElementById("newCatDesc").value.trim();
-      const img = document.getElementById("newCatImagePreset").value;
       const status = document.getElementById("newCatStatus").value;
 
       if (!name || !slug) {
@@ -120,7 +178,7 @@
         name: name,
         slug: slug,
         description: desc,
-        image_url: img,
+        image_url: addCategoryImageUrl || "../../assets/images/products/product-kurti-1.jpg",
         is_active: status === "Active"
       };
 
@@ -133,7 +191,7 @@
           name: name,
           slug: slug,
           description: desc,
-          image: img,
+          image: payload.image_url,
           status: status,
           productCount: 0
         };
@@ -142,6 +200,7 @@
         renderCategoriesTable();
       }
 
+      addCategoryImageUrl = "";
       if (window.Modal) window.Modal.close("addCategoryModal");
       if (window.Toast) window.Toast.show("New category added!");
     });
@@ -153,14 +212,13 @@
     const previewWrap = document.getElementById("editCatImagePreviews");
     if (!previewWrap) return;
     if (editCategoryImages.length === 0) {
-      previewWrap.innerHTML = `<span style="font-size:.76rem; color:var(--admin-ink-soft);">No custom browse images loaded.</span>`;
+      previewWrap.innerHTML = `<span style="font-size:.76rem; color:var(--admin-ink-soft);">No custom browse image loaded.</span>`;
       return;
     }
     previewWrap.innerHTML = editCategoryImages.map(function(src, i) {
       return `
-        <div style="width:50px; aspect-ratio:3/4; border-radius:4px; overflow:hidden; border:1px solid var(--admin-border); position:relative;">
+        <div style="width:60px; aspect-ratio:3/4; border-radius:4px; overflow:hidden; border:1px solid var(--admin-border); position:relative;">
           <img src="${src}" style="width:100%; height:100%; object-fit:cover;">
-          <span style="position:absolute; bottom:0; left:0; right:0; background:rgba(0,0,0,.6); color:#fff; font-size:.65rem; text-align:center;">${i + 1}</span>
         </div>
       `;
     }).join("");
@@ -169,32 +227,45 @@
   function initEditCategoryModal() {
     const fileInput = document.getElementById("editCatImageFiles");
     if (fileInput) {
-      fileInput.addEventListener("change", async function() {
-        if (!fileInput.files || !fileInput.files.length) return;
+      async function processEditCategoryFile(file) {
+        if (!file) return;
         editCategoryImages = [];
-        const file = fileInput.files[0];
-        if (file && window.AdminAPI && window.AdminAPI.uploadImage) {
+        if (window.AdminAPI && window.AdminAPI.uploadImage) {
           const uploadRes = await window.AdminAPI.uploadImage(file);
           if (uploadRes.success && uploadRes.data && uploadRes.data.url) {
             editCategoryImages.push(uploadRes.data.url);
             renderEditCategoryPreviews();
-            if (window.Toast) window.Toast.show(`Category image uploaded!`);
+            if (window.Toast) window.Toast.show("Category banner image uploaded!");
             return;
           }
         }
-        let loaded = 0;
-        Array.from(fileInput.files).forEach(function(f) {
-          const reader = new FileReader();
-          reader.onload = function(evt) {
-            editCategoryImages.push(evt.target.result);
-            loaded += 1;
-            if (loaded === fileInput.files.length) {
-              renderEditCategoryPreviews();
-              if (window.Toast) window.Toast.show(`${loaded} category images loaded!`);
-            }
-          };
-          reader.readAsDataURL(f);
-        });
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+          editCategoryImages.push(evt.target.result);
+          renderEditCategoryPreviews();
+          if (window.Toast) window.Toast.show("Category image loaded!");
+        };
+        reader.readAsDataURL(file);
+      }
+
+      fileInput.addEventListener("change", async function() {
+        if (!fileInput.files || !fileInput.files.length) return;
+        await processEditCategoryFile(fileInput.files[0]);
+      });
+
+      fileInput.addEventListener("dragover", function(e) {
+        e.preventDefault();
+        fileInput.style.borderColor = "var(--admin-gold)";
+      });
+      fileInput.addEventListener("dragleave", function(e) {
+        fileInput.style.borderColor = "var(--admin-border)";
+      });
+      fileInput.addEventListener("drop", async function(e) {
+        e.preventDefault();
+        fileInput.style.borderColor = "var(--admin-border)";
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          await processEditCategoryFile(e.dataTransfer.files[0]);
+        }
       });
     }
 
@@ -209,7 +280,7 @@
         const name = document.getElementById("editCatName").value.trim();
         const slug = document.getElementById("editCatSlug").value.trim().toLowerCase();
         const desc = document.getElementById("editCatDesc").value.trim();
-        let image = document.getElementById("editCatImagePreset").value;
+        let image = cat.image || "../../assets/images/products/product-kurti-1.jpg";
         if (editCategoryImages.length > 0) {
           image = editCategoryImages[0];
         }
@@ -286,8 +357,9 @@
             document.getElementById("editCatName").value = cat.name;
             document.getElementById("editCatSlug").value = cat.slug;
             document.getElementById("editCatDesc").value = cat.description || "";
-            document.getElementById("editCatImagePreset").value = cat.image || "";
             document.getElementById("editCatStatus").value = cat.status || "Active";
+            editCategoryImages = cat.image ? [cat.image] : [];
+            renderEditCategoryPreviews();
             if (window.Modal) window.Modal.open("editCategoryModal");
           }
         }

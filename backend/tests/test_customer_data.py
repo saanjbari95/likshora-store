@@ -220,3 +220,25 @@ def test_no_passwords_or_secrets_exposed(client, test_setup):
     assert "password" not in data
     assert "password_hash" not in data
     assert "secret" not in data
+
+
+def test_admin_profile_and_password_endpoints(client, test_setup):
+    """Verify that admin profile retrieval, update, and password changes work as expected."""
+    headers_admin = {"Authorization": f"Bearer dev-admin-token-{test_setup['admin_email']}"}
+
+    # 1. Retrieve profile
+    res = client.get("/api/v1/admin/profile", headers=headers_admin)
+    assert res.status_code == 200
+    assert res.json["data"]["email"] == test_setup["admin_email"]
+
+    # 2. Update profile
+    res = client.put("/api/v1/admin/profile", json={"name": "Updated Admin", "phone": "9998887770"}, headers=headers_admin)
+    assert res.status_code == 200
+    assert res.json["data"]["name"] == "Updated Admin"
+    assert res.json["data"]["phone"] == "9998887770"
+
+    # 3. Update password
+    res = client.put("/api/v1/admin/password", json={"current_password": "Karan@2026", "new_password": "NewSecretPassword123"}, headers=headers_admin)
+    assert res.status_code == 200
+    assert res.json["success"] is True
+

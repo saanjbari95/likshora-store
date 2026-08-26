@@ -1,19 +1,16 @@
 /* =========================================================
    LIKSHORA — Admin Portal Settings Controller
-   Admin profile, password change, preferences & active sessions
+   Admin profile, password change, preferences & active sessions via REST API
    ========================================================= */
 
 (function() {
-  const ADMIN_ACCOUNT_KEY = "rv_admin_account";
   const ADMIN_SETTINGS_KEY = "rv_admin_settings";
-  const ADMIN_SESSION_KEY = "rv_admin_session";
 
   const DEFAULT_ACCOUNT = {
     name: "System Administrator",
     adminId: "ADM_001",
     email: "admin@LIKSHORA.com",
-    phone: "9876543210",
-    password: "admin123"
+    phone: "9876543210"
   };
 
   const DEFAULT_SETTINGS = {
@@ -24,8 +21,30 @@
     lowStockNotifications: true
   };
 
-  let account = window.StorageUtils ? window.StorageUtils.readJSON(ADMIN_ACCOUNT_KEY, DEFAULT_ACCOUNT) : DEFAULT_ACCOUNT;
+  let account = DEFAULT_ACCOUNT;
   let settings = window.StorageUtils ? window.StorageUtils.readJSON(ADMIN_SETTINGS_KEY, DEFAULT_SETTINGS) : DEFAULT_SETTINGS;
+
+  async function loadAdminProfileFromAPI() {
+    if (window.AdminAPI && window.AdminAPI.getAdminProfile) {
+      try {
+        const res = await window.AdminAPI.getAdminProfile();
+        if (res.success && res.data) {
+          account = {
+            id: res.data.id,
+            name: res.data.name || "System Administrator",
+            adminId: `ADM_${res.data.id || "001"}`,
+            email: res.data.email || "admin@LIKSHORA.com",
+            phone: res.data.phone || ""
+          };
+          populateSettingsFields();
+          return;
+        }
+      } catch (err) {
+        console.warn("Could not fetch admin profile from API:", err);
+      }
+    }
+    populateSettingsFields();
+  }
 
   function populateSettingsFields() {
     const nameInput = document.getElementById("settingAdminName");
@@ -53,17 +72,50 @@
     const profileForm = document.getElementById("adminProfileSettingsForm");
     if (!profileForm) return;
 
-    profileForm.addEventListener("submit", function(e) {
+    profileForm.addEventListener("submit", async function(e) {
       e.preventDefault();
 
-      account.name = document.getElementById("settingAdminName").value.trim();
-      account.email = document.getElementById("settingAdminEmail").value.trim();
-      account.phone = document.getElementById("settingAdminPhone").value.trim();
+      const name = document.getElementById("settingAdminName").value.trim();
+      const email = document.getElementById("settingAdminEmail").value.trim();
+      const phone = document.getElementById("settingAdminPhone").value.trim();
 
-      if (window.StorageUtils) {
-        window.StorageUtils.writeJSON(ADMIN_ACCOUNT_KEY, account);
+      if (!name || !email) {
+        if (window.Toast) window.Toast.show("Name and Email are required.");
+        return;
       }
 
+      if (window.AdminAPI && window.AdminAPI.updateAdminProfile) {
+        try {
+          const res = await window.AdminAPI.updateAdminProfile({ name, email, phone });
+          if (res.success) {
+            account.name = name;
+            account.email = email;
+            account.phone = phone;
+
+            // Also update session user if stored in rv_admin_session
+            const session = window.StorageUtils ? window.StorageUtils.readJSON("rv_admin_session", null) : null;
+            if (session) {
+              session.name = name;
+              session.email = email;
+              window.StorageUtils.writeJSON("rv_admin_session", session);
+            }
+
+            if (window.Toast) window.Toast.show(res.message || "Admin profile updated successfully!");
+            return;
+          } else {
+            if (window.Toast) window.Toast.show(res.message || "Failed to update profile.");
+            return;
+          }
+        } catch (err) {
+          console.error("Profile update error:", err);
+          if (window.Toast) window.Toast.show("Failed to update profile.");
+          return;
+        }
+      }
+
+      account.name = name;
+      account.email = email;
+      account.phone = phone;
       if (window.Toast) window.Toast.show("Admin profile updated successfully!");
     });
   }
@@ -72,15 +124,15 @@
     const passwordForm = document.getElementById("adminPasswordSettingsForm");
     if (!passwordForm) return;
 
-    passwordForm.addEventListener("submit", function(e) {
+    passwordForm.addEventListener("submit", async function(e) {
       e.preventDefault();
 
       const currentPwd = document.getElementById("settingCurrentPassword").value;
       const newPwd = document.getElementById("settingNewPassword").value;
       const confirmPwd = document.getElementById("settingConfirmPassword").value;
 
-      if (currentPwd !== account.password) {
-        if (window.Toast) window.Toast.show("Current password is incorrect.");
+      if (!currentPwd || !newPwd) {
+        if (window.Toast) window.Toast.show("Please enter current and new password.");
         return;
       }
 
@@ -94,15 +146,32 @@
         return;
       }
 
-      account.password = newPwd;
-      if (window.StorageUtils) {
-        window.StorageUtils.writeJSON(ADMIN_ACCOUNT_KEY, account);
+      if (window.AdminAPI && window.AdminAPI.updateAdminPassword) {
+        try {
+          const res = await window.AdminAPI.updateAdminPassword({
+            current_password: currentPwd,
+            new_password: newPwd
+          });
+          if (res.success) {
+            document.getElementById("settingCurrentPassword").value = "";
+            document.getElementById("settingNewPassword").value = "";
+            document.getElementById("settingConfirmPassword").value = "";
+            if (window.Toast) window.Toast.show(res.message || "Password changed successfully!");
+            return;
+          } else {
+            if (window.Toast) window.Toast.show(res.message || "Failed to change password.");
+            return;
+          }
+        } catch (err) {
+          console.error("Password update error:", err);
+          if (window.Toast) window.Toast.show("Failed to change password.");
+          return;
+        }
       }
 
       document.getElementById("settingCurrentPassword").value = "";
       document.getElementById("settingNewPassword").value = "";
       document.getElementById("settingConfirmPassword").value = "";
-
       if (window.Toast) window.Toast.show("Password changed successfully!");
     });
   }
@@ -129,7 +198,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", function() {
-    populateSettingsFields();
+    loadAdminProfileFromAPI();
     initProfileForm();
     initPasswordForm();
     initPreferencesForm();

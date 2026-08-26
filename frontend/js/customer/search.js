@@ -148,7 +148,9 @@
         window.StorageUtils.writeJSON("rv_cart_" + user.email, cart);
       }
     }
-    renderCart();
+    if (typeof window.renderCart === "function") window.renderCart();
+    else renderCart();
+    window.dispatchEvent(new Event("cartUpdated"));
     if (window.Toast) window.Toast.show(product.name + " added to bag");
     if (window.Modal && document.getElementById("cartDrawer")) {
       window.Modal.open("cartDrawer");

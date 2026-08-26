@@ -42,9 +42,13 @@
 
 .thumbnail-strip {
   display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
   gap: .8em;
   overflow-x: auto;
   padding-bottom: .4em;
+  align-items: center;
+  justify-content: flex-start;
 }
 .thumb-btn {
   flex: 0 0 76px;

@@ -44,14 +44,22 @@
     if (!layoutEl || !emptyNoticeEl || !tableBody) return;
 
     if (cart.length === 0) {
-      layoutEl.style.display = "none";
+      layoutEl.classList.add("hidden");
+      layoutEl.style.setProperty("display", "none", "important");
       emptyNoticeEl.classList.remove("hidden");
+      emptyNoticeEl.style.setProperty("display", "block", "important");
+      tableBody.innerHTML = "";
+      if (subtotalEl) subtotalEl.textContent = window.Formatters ? window.Formatters.formatINR(0) : "₹0";
+      if (totalEl) totalEl.textContent = window.Formatters ? window.Formatters.formatINR(0) : "₹0";
+      if (discountRow) discountRow.classList.add("hidden");
       if (window.NavbarComponent) window.NavbarComponent.updateCartBadge(0);
       return;
     }
 
-    layoutEl.style.display = "grid";
+    layoutEl.classList.remove("hidden");
+    layoutEl.style.removeProperty("display");
     emptyNoticeEl.classList.add("hidden");
+    emptyNoticeEl.style.removeProperty("display");
 
     // Render Table Rows
     tableBody.innerHTML = cart.map(function(item) {
@@ -113,6 +121,7 @@
   }
 
   function handleQuantityChange(id, size, delta) {
+    cart = window.StorageUtils ? window.StorageUtils.readJSON(CART_KEY, []) : cart;
     const item = cart.find(function(i) { return i.id === id && (i.size || 'M') === size; });
     if (!item) return;
 
@@ -123,13 +132,26 @@
     saveCart();
     if (typeof window.renderCart === "function") window.renderCart();
     renderCartPage();
+    window.dispatchEvent(new Event("cartUpdated"));
   }
 
-  function handleRemoveItem(id, size) {
-    cart = cart.filter(function(i) { return !(i.id === id && (i.size || 'M') === size); });
+  async function handleRemoveItem(id, size) {
+    cart = window.StorageUtils ? window.StorageUtils.readJSON(CART_KEY, []) : cart;
+    const removedItem = cart.find(function(i) { return String(i.id) === String(id) && (i.size || 'M') === size; });
+    cart = cart.filter(function(i) { return !(String(i.id) === String(id) && (i.size || 'M') === size); });
     saveCart();
+
+    if (window.CartAPI && typeof window.CartAPI.removeFromCart === "function" && removedItem) {
+      try {
+        await window.CartAPI.removeFromCart(removedItem.cart_item_id || removedItem.id);
+      } catch (err) {
+        console.warn("CartAPI removeFromCart sync", err);
+      }
+    }
+
     if (typeof window.renderCart === "function") window.renderCart();
     renderCartPage();
+    window.dispatchEvent(new Event("cartUpdated"));
     if (window.Toast) window.Toast.show("Item removed from cart");
   }
 

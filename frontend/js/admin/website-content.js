@@ -151,6 +151,41 @@
     }).join("");
   }
 
+  async function handleImageFileUpload(file, type, idx) {
+    if (!file) return;
+    if (window.AdminAPI && window.AdminAPI.uploadImage) {
+      const uploadRes = await window.AdminAPI.uploadImage(file);
+      if (uploadRes.success && uploadRes.data && uploadRes.data.url) {
+        const url = uploadRes.data.url;
+        if (type === "slide" && content.heroSlides[idx]) {
+          content.heroSlides[idx].image = url;
+          renderHeroSlidesAdmin();
+          if (window.Toast) window.Toast.show("Hero slide image uploaded successfully!");
+          return;
+        } else if (type === "model" && content.rotatingModels[idx]) {
+          content.rotatingModels[idx].image = url;
+          renderRotatingModelsAdmin();
+          if (window.Toast) window.Toast.show("Model photo uploaded successfully!");
+          return;
+        }
+      }
+    }
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      const url = evt.target.result;
+      if (type === "slide" && content.heroSlides[idx]) {
+        content.heroSlides[idx].image = url;
+        renderHeroSlidesAdmin();
+        if (window.Toast) window.Toast.show("Hero slide image replaced!");
+      } else if (type === "model" && content.rotatingModels[idx]) {
+        content.rotatingModels[idx].image = url;
+        renderRotatingModelsAdmin();
+        if (window.Toast) window.Toast.show("Model photo replaced!");
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
   function initSlidersAndModelsEvents() {
     const addSlideBtn = document.getElementById("addHeroSlideBtn");
     if (addSlideBtn) {
@@ -218,27 +253,37 @@
 
         if (fileInput && fileInput.files && fileInput.files[0]) {
           const idx = parseInt(fileInput.dataset.idx, 10);
-          const file = fileInput.files[0];
-          if (window.AdminAPI && window.AdminAPI.uploadImage) {
-            const uploadRes = await window.AdminAPI.uploadImage(file);
-            if (uploadRes.success && uploadRes.data && uploadRes.data.url) {
-              if (content.heroSlides[idx]) {
-                content.heroSlides[idx].image = uploadRes.data.url;
-                renderHeroSlidesAdmin();
-                if (window.Toast) window.Toast.show("Hero slide image uploaded!");
-                return;
-              }
-            }
+          await handleImageFileUpload(fileInput.files[0], "slide", idx);
+        }
+      });
+
+      slidesList.addEventListener("dragover", function(e) {
+        const item = e.target.closest("[data-slide-idx]");
+        if (item) {
+          e.preventDefault();
+          item.style.borderColor = "var(--admin-gold)";
+          item.style.background = "rgba(200,155,60,0.06)";
+        }
+      });
+
+      slidesList.addEventListener("dragleave", function(e) {
+        const item = e.target.closest("[data-slide-idx]");
+        if (item) {
+          item.style.borderColor = "var(--admin-border)";
+          item.style.background = "var(--white)";
+        }
+      });
+
+      slidesList.addEventListener("drop", async function(e) {
+        const item = e.target.closest("[data-slide-idx]");
+        if (item) {
+          e.preventDefault();
+          item.style.borderColor = "var(--admin-border)";
+          item.style.background = "var(--white)";
+          const idx = parseInt(item.dataset.slideIdx, 10);
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+            await handleImageFileUpload(e.dataTransfer.files[0], "slide", idx);
           }
-          const reader = new FileReader();
-          reader.onload = function(evt) {
-            if (content.heroSlides[idx]) {
-              content.heroSlides[idx].image = evt.target.result;
-              renderHeroSlidesAdmin();
-              if (window.Toast) window.Toast.show("Hero slide image replaced!");
-            }
-          };
-          reader.readAsDataURL(file);
         }
       });
     }
@@ -281,27 +326,37 @@
 
         if (fileInput && fileInput.files && fileInput.files[0]) {
           const idx = parseInt(fileInput.dataset.idx, 10);
-          const file = fileInput.files[0];
-          if (window.AdminAPI && window.AdminAPI.uploadImage) {
-            const uploadRes = await window.AdminAPI.uploadImage(file);
-            if (uploadRes.success && uploadRes.data && uploadRes.data.url) {
-              if (content.rotatingModels[idx]) {
-                content.rotatingModels[idx].image = uploadRes.data.url;
-                renderRotatingModelsAdmin();
-                if (window.Toast) window.Toast.show("Model photo uploaded!");
-                return;
-              }
-            }
+          await handleImageFileUpload(fileInput.files[0], "model", idx);
+        }
+      });
+
+      modelsList.addEventListener("dragover", function(e) {
+        const item = e.target.closest("[data-model-idx]");
+        if (item) {
+          e.preventDefault();
+          item.style.borderColor = "var(--admin-gold)";
+          item.style.background = "rgba(200,155,60,0.06)";
+        }
+      });
+
+      modelsList.addEventListener("dragleave", function(e) {
+        const item = e.target.closest("[data-model-idx]");
+        if (item) {
+          item.style.borderColor = "var(--admin-border)";
+          item.style.background = "var(--white)";
+        }
+      });
+
+      modelsList.addEventListener("drop", async function(e) {
+        const item = e.target.closest("[data-model-idx]");
+        if (item) {
+          e.preventDefault();
+          item.style.borderColor = "var(--admin-border)";
+          item.style.background = "var(--white)";
+          const idx = parseInt(item.dataset.modelIdx, 10);
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+            await handleImageFileUpload(e.dataTransfer.files[0], "model", idx);
           }
-          const reader = new FileReader();
-          reader.onload = function(evt) {
-            if (content.rotatingModels[idx]) {
-              content.rotatingModels[idx].image = evt.target.result;
-              renderRotatingModelsAdmin();
-              if (window.Toast) window.Toast.show("Model photo replaced!");
-            }
-          };
-          reader.readAsDataURL(file);
         }
       });
     }
