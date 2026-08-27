@@ -51,11 +51,11 @@ DEFAULT_HERO_SLIDES = [
 ]
 
 DEFAULT_ROTATING_MODELS = [
-    {"name": "Model Photo 1", "image_url": "assets/images/MODEL MARQUEE/IMG_3167.JPG.jpeg", "display_order": 0},
-    {"name": "Model Photo 2", "image_url": "assets/images/MODEL MARQUEE/IMG_3177.JPG.jpeg", "display_order": 1},
-    {"name": "Model Photo 3", "image_url": "assets/images/MODEL MARQUEE/IMG_3192.JPG.jpeg", "display_order": 2},
-    {"name": "Model Photo 4", "image_url": "assets/images/MODEL MARQUEE/IMG_3193.JPG.jpeg", "display_order": 3},
-    {"name": "Model Photo 5", "image_url": "assets/images/MODEL MARQUEE/IMG_3223.JPG.jpeg", "display_order": 4},
+    {"name": "Model Photo 1", "image_url": "assets/images/infinite/IMG_3167.JPG.jpeg", "display_order": 0},
+    {"name": "Model Photo 2", "image_url": "assets/images/infinite/IMG_3177.JPG.jpeg", "display_order": 1},
+    {"name": "Model Photo 3", "image_url": "assets/images/infinite/IMG_3192.JPG.jpeg", "display_order": 2},
+    {"name": "Model Photo 4", "image_url": "assets/images/infinite/IMG_3193.JPG.jpeg", "display_order": 3},
+    {"name": "Model Photo 5", "image_url": "assets/images/infinite/IMG_3223.JPG.jpeg", "display_order": 4},
 ]
 
 
@@ -88,6 +88,11 @@ def seed_default_content_if_empty():
                 display_order=mod["display_order"],
                 is_active=True,
             ))
+    else:
+        existing_models = RotatingModel.query.all()
+        for mod in existing_models:
+            if "MODEL MARQUEE" in mod.image_url:
+                mod.image_url = mod.image_url.replace("MODEL MARQUEE", "infinite")
 
     db.session.commit()
 

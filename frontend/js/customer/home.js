@@ -113,7 +113,7 @@
   function renderMarqueeProducts() {
     const marqueeTrack = document.getElementById("marqueeTrack");
     if (!marqueeTrack) return;
-    if (marqueeTrack.children.length > 0 && marqueeTrack.querySelector('img[src*="MODEL MARQUEE"]')) {
+    if (marqueeTrack.children.length > 0 && (marqueeTrack.querySelector('img[src*="infinite"]') || marqueeTrack.querySelector('img[src*="MODEL MARQUEE"]'))) {
       return;
     }
     if (!liveProducts || liveProducts.length === 0) return;
@@ -465,7 +465,7 @@
         marqueeTrack.innerHTML = slots.map(function(mod, idx) {
           let src = mod.image || mod.image_url;
           src = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(src, false) : src;
-          const fallbackSrc = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/products/model-photo-1.jpg", false) : "assets/images/products/model-photo-1.jpg";
+          const fallbackSrc = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/infinite/IMG_3167.JPG.jpeg", false) : "assets/images/infinite/IMG_3167.JPG.jpeg";
           return `
             <div class="marquee-slot">
               <img src="${src}" alt="${window.Formatters ? window.Formatters.escapeHTML(mod.name || '') : (mod.name || '')}" onerror="this.onerror=null; this.src='${fallbackSrc}';">
