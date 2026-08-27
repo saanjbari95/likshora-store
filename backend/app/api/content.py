@@ -51,11 +51,11 @@ DEFAULT_HERO_SLIDES = [
 ]
 
 DEFAULT_ROTATING_MODELS = [
-    {"name": "Model Photo 1", "image_url": "assets/images/infinite/IMG_3167.JPG.jpeg", "display_order": 0},
-    {"name": "Model Photo 2", "image_url": "assets/images/infinite/IMG_3177.JPG.jpeg", "display_order": 1},
-    {"name": "Model Photo 3", "image_url": "assets/images/infinite/IMG_3192.JPG.jpeg", "display_order": 2},
-    {"name": "Model Photo 4", "image_url": "assets/images/infinite/IMG_3193.JPG.jpeg", "display_order": 3},
-    {"name": "Model Photo 5", "image_url": "assets/images/infinite/IMG_3223.JPG.jpeg", "display_order": 4},
+    {"name": "Model Photo 1", "image_url": "assets/images/infinite/loop-1.jpg", "display_order": 0},
+    {"name": "Model Photo 2", "image_url": "assets/images/infinite/loop-2.jpg", "display_order": 1},
+    {"name": "Model Photo 3", "image_url": "assets/images/infinite/loop-3.jpg", "display_order": 2},
+    {"name": "Model Photo 4", "image_url": "assets/images/infinite/loop-4.jpg", "display_order": 3},
+    {"name": "Model Photo 5", "image_url": "assets/images/infinite/loop-5.jpg", "display_order": 4},
 ]
 
 

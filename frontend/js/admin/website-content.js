@@ -48,11 +48,11 @@
       { id: "slide_4", title: "Pure White Artisanal Story", caption: "Lightweight cottons and crisp tailored details for everyday elegance.", image: "assets/images/products/model-photo-7.jpg", ctaText: "View New Arrivals", ctaLink: "#shop", displayOrder: 3 }
     ],
     rotatingModels: [
-      { id: "mod_1", name: "Model Photo 1", image: "assets/images/infinite/IMG_3167.JPG.jpeg", displayOrder: 0 },
-      { id: "mod_2", name: "Model Photo 2", image: "assets/images/infinite/IMG_3177.JPG.jpeg", displayOrder: 1 },
-      { id: "mod_3", name: "Model Photo 3", image: "assets/images/infinite/IMG_3192.JPG.jpeg", displayOrder: 2 },
-      { id: "mod_4", name: "Model Photo 4", image: "assets/images/infinite/IMG_3193.JPG.jpeg", displayOrder: 3 },
-      { id: "mod_5", name: "Model Photo 5", image: "assets/images/infinite/IMG_3223.JPG.jpeg", displayOrder: 4 }
+      { id: "mod_1", name: "Model Photo 1", image: "assets/images/infinite/loop-1.jpg", displayOrder: 0 },
+      { id: "mod_2", name: "Model Photo 2", image: "assets/images/infinite/loop-2.jpg", displayOrder: 1 },
+      { id: "mod_3", name: "Model Photo 3", image: "assets/images/infinite/loop-3.jpg", displayOrder: 2 },
+      { id: "mod_4", name: "Model Photo 4", image: "assets/images/infinite/loop-4.jpg", displayOrder: 3 },
+      { id: "mod_5", name: "Model Photo 5", image: "assets/images/infinite/loop-5.jpg", displayOrder: 4 }
     ]
   };
 

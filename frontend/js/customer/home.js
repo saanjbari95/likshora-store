@@ -468,7 +468,7 @@
         marqueeTrack.innerHTML = slots.map(function(mod, idx) {
           let src = mod.image || mod.image_url;
           src = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(src, false) : src;
-          const fallbackSrc = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/infinite/IMG_3167.JPG.jpeg", false) : "assets/images/infinite/IMG_3167.JPG.jpeg";
+          const fallbackSrc = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/infinite/loop-1.jpg", false) : "assets/images/infinite/loop-1.jpg";
           return `
             <div class="marquee-slot">
               <img src="${src}" alt="${window.Formatters ? window.Formatters.escapeHTML(mod.name || '') : (mod.name || '')}" onerror="this.onerror=null; this.src='${fallbackSrc}';">
