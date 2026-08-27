@@ -5,13 +5,7 @@
 
 (function () {
   // Enhanced static products collection with ratings
-  const DEFAULT_EXTENDED_PRODUCTS = [
-    { id: 1, name: "Neer", price: 2499, was: 2999, category: "neer", rating: 4.8, reviews: 34, image: "assets/images/products/neer-1.jpeg", images: ["assets/images/products/neer-1.jpeg", "assets/images/products/neer-2.jpeg", "assets/images/products/neer-3.jpeg", "assets/images/products/neer-4.jpeg"] },
-    { id: 2, name: "Nur", price: 2799, was: 3299, category: "noor", rating: 4.9, reviews: 42, image: "assets/images/products/nur-1.jpeg", images: ["assets/images/products/nur-1.jpeg", "assets/images/products/nur-2.jpeg", "assets/images/products/nur-3.jpeg", "assets/images/products/nur-4.jpeg"] },
-    { id: 3, name: "Prit", price: 2299, was: 2699, category: "preet", rating: 4.6, reviews: 18, image: "assets/images/products/prit-1.jpeg", images: ["assets/images/products/prit-1.jpeg", "assets/images/products/prit-2.jpeg", "assets/images/products/prit-3.jpeg", "assets/images/products/prit-4.jpeg"] },
-    { id: 4, name: "Reet", price: 3499, was: 3999, category: "reet", rating: 4.9, reviews: 56, image: "assets/images/products/reet-1.jpeg", images: ["assets/images/products/reet-1.jpeg", "assets/images/products/reet-2.jpeg", "assets/images/products/reet-3.jpeg", "assets/images/products/reet-4.jpeg"] },
-    { id: 5, name: "Vanya", price: 1999, was: 2399, category: "vanya", rating: 4.7, reviews: 29, image: "assets/images/products/vanya-1.jpeg", images: ["assets/images/products/vanya-1.jpeg", "assets/images/products/vanya-2.jpeg", "assets/images/products/vanya-3.jpeg"] }
-  ];
+  const DEFAULT_EXTENDED_PRODUCTS = [];
 
   const PRODUCTS = window.StorageUtils ? window.StorageUtils.readJSON(
     window.RV_CONFIG.STORAGE_KEYS.PRODUCTS,

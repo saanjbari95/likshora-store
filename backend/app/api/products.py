@@ -70,7 +70,7 @@ def serialize_product(product: Product, include_details: bool = True) -> dict:
 
 
 def seed_catalog_if_empty():
-    """Seed initial categories, products, and gallery images if catalog database is empty."""
+    """Ensure default categories exist and seed the 5 unique Kurti products with their image galleries."""
     if Category.query.count() == 0:
         default_cats = [
             Category(name="Neer", slug="neer", description="Elegant handcrafted cotton kurtas cut for effortless daily grace.", image_url="assets/images/categories/NEER.jpeg", is_active=True),
@@ -84,127 +84,130 @@ def seed_catalog_if_empty():
         db.session.commit()
 
     if Product.query.count() == 0:
-        cats_by_slug = {c.slug: c.id for c in Category.query.all()}
-        default_prods = [
+        cat_map = {c.slug: c.id for c in Category.query.all()}
+        products_data = [
             {
-                "sku": "NEER-01",
                 "name": "Neer",
                 "slug": "neer",
-                "price": 2499,
-                "compare_at_price": 2999,
-                "category_slug": "neer",
-                "stock_quantity": 15,
-                "description": "Handcrafted cotton kurta with authentic embroidery and rich artisanal tones.",
-                "image_url": "assets/images/products/neer-1.jpeg",
-                "gallery": [
+                "sku": "NEER-01",
+                "price": 2499.00,
+                "compare_at_price": 2999.00,
+                "stock_quantity": 50,
+                "category_id": cat_map.get("neer"),
+                "description": "Elegant handcrafted cotton kurta cut for effortless daily grace.",
+                "tagline": "Dailywear Kurta",
+                "tags": "Cotton, Kurta, Dailywear",
+                "is_active": True,
+                "is_featured": True,
+                "is_trending": True,
+                "images": [
                     "assets/images/products/neer-1.jpeg",
                     "assets/images/products/neer-2.jpeg",
                     "assets/images/products/neer-3.jpeg",
-                    "assets/images/products/neer-4.jpeg"
+                    "assets/images/products/neer-4.jpeg",
                 ],
-                "is_featured": True,
-                "is_trending": True
             },
             {
-                "sku": "NUR-01",
                 "name": "Nur",
                 "slug": "nur",
-                "price": 2799,
-                "compare_at_price": 3299,
-                "category_slug": "noor",
-                "stock_quantity": 20,
-                "description": "Luminous festive kurta set with intricate gold embroidery accents.",
-                "image_url": "assets/images/products/nur-1.jpeg",
-                "gallery": [
+                "sku": "NUR-01",
+                "price": 2799.00,
+                "compare_at_price": 3299.00,
+                "stock_quantity": 50,
+                "category_id": cat_map.get("noor"),
+                "description": "Luminous, festive edit featuring intricate artisanal details.",
+                "tagline": "Festive Kurta Edit",
+                "tags": "Festive, Artisanal, Kurta",
+                "is_active": True,
+                "is_featured": True,
+                "is_trending": True,
+                "images": [
                     "assets/images/products/nur-1.jpeg",
                     "assets/images/products/nur-2.jpeg",
                     "assets/images/products/nur-3.jpeg",
-                    "assets/images/products/nur-4.jpeg"
+                    "assets/images/products/nur-4.jpeg",
                 ],
-                "is_featured": True,
-                "is_trending": True
             },
             {
-                "sku": "PRIT-01",
                 "name": "Prit",
                 "slug": "prit",
-                "price": 2299,
-                "compare_at_price": 2699,
-                "category_slug": "preet",
-                "stock_quantity": 12,
-                "description": "Charming silhouette kurta designed for daily comfort and warmth.",
-                "image_url": "assets/images/products/prit-1.jpeg",
-                "gallery": [
+                "sku": "PRIT-01",
+                "price": 2299.00,
+                "compare_at_price": 2699.00,
+                "stock_quantity": 50,
+                "category_id": cat_map.get("preet"),
+                "description": "Charming silhouette set designed for soft comfort and warmth.",
+                "tagline": "Charming Kurta Set",
+                "tags": "Comfort, Kurta Set, Casual",
+                "is_active": True,
+                "is_featured": True,
+                "is_trending": True,
+                "images": [
                     "assets/images/products/prit-1.jpeg",
                     "assets/images/products/prit-2.jpeg",
                     "assets/images/products/prit-3.jpeg",
-                    "assets/images/products/prit-4.jpeg"
+                    "assets/images/products/prit-4.jpeg",
                 ],
-                "is_featured": True,
-                "is_trending": False
             },
             {
-                "sku": "REET-01",
                 "name": "Reet",
                 "slug": "reet",
-                "price": 3499,
-                "compare_at_price": 3999,
-                "category_slug": "reet",
-                "stock_quantity": 18,
-                "description": "Timeless traditional heritage kurta with rich detailing and neck embroidery.",
-                "image_url": "assets/images/products/reet-1.jpeg",
-                "gallery": [
+                "sku": "REET-01",
+                "price": 2999.00,
+                "compare_at_price": 3499.00,
+                "stock_quantity": 50,
+                "category_id": cat_map.get("reet"),
+                "description": "Timeless traditional heritage kurta with authentic embroidery.",
+                "tagline": "Heritage Kurta Collection",
+                "tags": "Heritage, Embroidery, Traditional",
+                "is_active": True,
+                "is_featured": True,
+                "is_trending": True,
+                "images": [
                     "assets/images/products/reet-1.jpeg",
                     "assets/images/products/reet-2.jpeg",
                     "assets/images/products/reet-3.jpeg",
-                    "assets/images/products/reet-4.jpeg"
+                    "assets/images/products/reet-4.jpeg",
                 ],
-                "is_featured": True,
-                "is_trending": True
             },
             {
-                "sku": "VANYA-01",
                 "name": "Vanya",
                 "slug": "vanya",
-                "price": 1999,
-                "compare_at_price": 2399,
-                "category_slug": "vanya",
-                "stock_quantity": 10,
+                "sku": "VANYA-01",
+                "price": 3199.00,
+                "compare_at_price": 3799.00,
+                "stock_quantity": 50,
+                "category_id": cat_map.get("vanya"),
                 "description": "Modern co-ord ensemble crafted for breathable contemporary luxury.",
-                "image_url": "assets/images/products/vanya-1.jpeg",
-                "gallery": [
+                "tagline": "Co-ord Ensemble",
+                "tags": "Co-ord, Modern, Luxury",
+                "is_active": True,
+                "is_featured": True,
+                "is_trending": True,
+                "images": [
                     "assets/images/products/vanya-1.jpeg",
                     "assets/images/products/vanya-2.jpeg",
-                    "assets/images/products/vanya-3.jpeg"
+                    "assets/images/products/vanya-3.jpeg",
                 ],
-                "is_featured": True,
-                "is_trending": False
-            }
+            },
         ]
-        for item in default_prods:
-            cat_id = cats_by_slug.get(item["category_slug"])
-            prod = Product(
-                sku=item["sku"],
-                name=item["name"],
-                slug=item["slug"],
-                price=item["price"],
-                compare_at_price=item["compare_at_price"],
-                category_id=cat_id,
-                stock_quantity=item["stock_quantity"],
-                description=item["description"],
-                is_active=True,
-                is_featured=item["is_featured"],
-                is_trending=item["is_trending"],
-            )
-            db.session.add(prod)
+
+        for pdata in products_data:
+            img_list = pdata.pop("images")
+            product = Product(**pdata)
+            db.session.add(product)
             db.session.flush()
-            for idx, img_path in enumerate(item.get("gallery", [item["image_url"]])):
-                db.session.add(ProductImage(
-                    product_id=prod.id,
-                    image_url=img_path,
-                    is_primary=(idx == 0),
-                    display_order=idx,
-                ))
+
+            for order_idx, img_url in enumerate(img_list):
+                db.session.add(
+                    ProductImage(
+                        product_id=product.id,
+                        image_url=img_url,
+                        display_order=order_idx,
+                        is_primary=(order_idx == 0),
+                    )
+                )
+
         db.session.commit()
 
 
@@ -220,11 +223,17 @@ def get_products():
 
     # Filter by category
     category_param = request.args.get("category", "").strip()
-    if category_param:
+    if category_param and category_param.lower() != "all":
         if category_param.isdigit():
             cat = db.session.get(Category, int(category_param))
         else:
-            cat = Category.query.filter_by(slug=category_param).first()
+            cat = Category.query.filter(
+                (Category.slug == category_param) | (Category.name.ilike(category_param))
+            ).first()
+            if not cat and category_param.lower() in ("nur", "noor"):
+                cat = Category.query.filter((Category.slug == "noor") | (Category.slug == "nur")).first()
+            elif not cat and category_param.lower() in ("prit", "preet"):
+                cat = Category.query.filter((Category.slug == "preet") | (Category.slug == "prit")).first()
 
         if not cat:
             raise APIException(f"Category '{category_param}' not found", status_code=404, code="CATEGORY_NOT_FOUND")
