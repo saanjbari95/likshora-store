@@ -12,6 +12,30 @@ DEFAULT_SITE_CONTENT = {
     "heroCtaText": "Explore Collection",
     "announcementText": "Complimentary shipping on prepaid orders, across India",
     "announcementActive": True,
+    "categoriesEyebrow": "Explore Collections",
+    "categoriesTitle": "Curated Categories",
+    "bestCollectionEyebrow": "Handpicked Selection",
+    "bestCollectionTitle": "OUR BEST COLLECTION",
+    "newArrivalsEyebrow": "New Arrivals",
+    "newArrivalsTitle": "This week's kurta edit",
+    "banner1": {
+        "title": "Festive Kurta Edit",
+        "eyebrow": "Handcrafted Selection",
+        "description": "Discover handcrafted cotton kurtas with authentic embroidery and rich artisanal tones.",
+        "image": "assets/images/products/model-photo-1.jpg",
+        "ctaText": "Explore Edit",
+        "ctaLink": "pages/customer/products.html?category=festive",
+        "isActive": True
+    },
+    "banner2": {
+        "title": "The Craft & Silhouette Edit",
+        "eyebrow": "Behind The Scenes",
+        "description": "Designed for effortless movement, breathable elegance, and everyday modern luxury.",
+        "image": "assets/images/products/model-photo-6.jpg",
+        "ctaText": "Shop Collection",
+        "ctaLink": "#shop",
+        "isActive": True
+    },
     "contactEmail": "care@LIKSHORA.com",
     "contactPhone": "+91 8446664361",
     "studioAddress": "Flat No. 401/402, Building No. 7B, Sector-2, Roop Rajat Park, Maan, Boisar (East) – 401501",
@@ -20,10 +44,10 @@ DEFAULT_SITE_CONTENT = {
 }
 
 DEFAULT_HERO_SLIDES = [
-    {"title": "Slide 1", "caption": "LIKSHORA model wearing kurta with embroidered stole", "image_url": "../../assets/images/products/model-photo-1.jpg", "display_order": 0},
-    {"title": "Slide 2", "caption": "LIKSHORA model in courtyard wearing kurta with embroidered stole", "image_url": "../../assets/images/products/model-photo-2.jpg", "display_order": 1},
-    {"title": "Slide 3", "caption": "LIKSHORA model leaning against pillar wearing kurta with stole", "image_url": "../../assets/images/products/model-photo-4.jpg", "display_order": 2},
-    {"title": "Slide 4", "caption": "LIKSHORA model wearing white kurta outdoors", "image_url": "../../assets/images/products/model-photo-7.jpg", "display_order": 3},
+    {"title": "Kurtas cut for colour, comfort and everyday.", "caption": "Handcrafted cotton kurtas, tunic sets, and breezy co-ords designed for effortless modern lifestyle.", "image_url": "../../assets/images/products/model-photo-1.jpg", "cta_text": "Shop the edit", "cta_link": "#shop", "display_order": 0},
+    {"title": "Courtyard Serenade Edit", "caption": "Embroidered stoles and rich textured fabrics designed for warm Indian afternoons.", "image_url": "../../assets/images/products/model-photo-2.jpg", "cta_text": "Shop Kurta Sets", "cta_link": "pages/customer/products.html?category=sets", "display_order": 1},
+    {"title": "Timeless Pillars of Grace", "caption": "Breezy silhouettes and traditional artistry crafted for contemporary wear.", "image_url": "../../assets/images/products/model-photo-4.jpg", "cta_text": "Discover Co-ords", "cta_link": "pages/customer/products.html?category=coords", "display_order": 2},
+    {"title": "Pure White Artisanal Story", "caption": "Lightweight cottons and crisp tailored details for everyday elegance.", "image_url": "../../assets/images/products/model-photo-7.jpg", "cta_text": "View New Arrivals", "cta_link": "#shop", "display_order": 3},
 ]
 
 DEFAULT_ROTATING_MODELS = [
@@ -51,6 +75,8 @@ def seed_default_content_if_empty():
                 subtitle=slide.get("caption"),
                 tagline="Hero Banner",
                 image_url=slide["image_url"],
+                cta_text=slide.get("cta_text"),
+                cta_link=slide.get("cta_link"),
                 display_order=slide["display_order"],
                 is_active=True,
             ))
@@ -92,6 +118,7 @@ def get_site_content():
             "id": b.id,
             "title": b.title or "",
             "caption": b.subtitle or b.title or "",
+            "subtitle": b.subtitle or "",
             "image": b.image_url,
             "ctaText": b.cta_text or "",
             "ctaLink": b.cta_link or "",
@@ -144,14 +171,15 @@ def update_site_content():
         Banner.query.delete()
         for idx, slide in enumerate(data["heroSlides"]):
             img_url = slide.get("image") or slide.get("image_url") or ""
+            order_val = int(slide.get("displayOrder", slide.get("display_order", idx)))
             if img_url:
                 db.session.add(Banner(
                     title=slide.get("title") or f"Slide {idx + 1}",
-                    subtitle=slide.get("caption") or slide.get("subtitle"),
+                    subtitle=slide.get("caption") or slide.get("subtitle") or slide.get("description"),
                     image_url=img_url,
                     cta_text=slide.get("ctaText") or slide.get("cta_text"),
                     cta_link=slide.get("ctaLink") or slide.get("cta_link"),
-                    display_order=idx,
+                    display_order=order_val,
                     is_active=True,
                 ))
 
@@ -160,6 +188,7 @@ def update_site_content():
         RotatingModel.query.delete()
         for idx, mod in enumerate(data["rotatingModels"]):
             img_url = mod.get("image") or mod.get("image_url") or ""
+            order_val = int(mod.get("displayOrder", mod.get("display_order", idx)))
             if img_url:
                 db.session.add(RotatingModel(
                     name=mod.get("name") or f"Model {idx + 1}",
@@ -168,7 +197,7 @@ def update_site_content():
                     description=mod.get("description"),
                     image_url=img_url,
                     link_url=mod.get("linkUrl") or mod.get("link_url"),
-                    display_order=idx,
+                    display_order=order_val,
                     is_active=True,
                 ))
 

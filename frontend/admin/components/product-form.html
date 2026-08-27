@@ -44,16 +44,24 @@
     <label class="auth-label">Stock Quantity
       <input type="number" id="prodStock" class="auth-input" required min="0" placeholder="e.g. 15">
     </label>
+  </div>
 
-    <label class="auth-label">Product Image
-      <select id="prodImagePreset" class="auth-input">
-        <option value="../../assets/images/products/product-kurti-1.jpg">Rust Printed Kurti Image 1</option>
-        <option value="../../assets/images/products/product-kurti-2.jpg">Maroon Paisley Image 2</option>
-        <option value="../../assets/images/products/product-kurti-3.jpg">Black Cami Image 3</option>
-        <option value="../../assets/images/products/product-kurti-4.jpg">Black Bell-Sleeve Image 4</option>
-        <option value="../../assets/images/products/product-kurti-5.jpg">Black Gold Set Image 5</option>
-      </select>
-    </label>
+  <!-- MULTIPLE PRODUCT IMAGE URL MANAGER -->
+  <div class="admin-image-section">
+    <div class="admin-image-section-header">
+      <div>
+        <h4 class="admin-image-section-title">Product Images &amp; Image URLs</h4>
+        <p style="margin:2px 0 0 0; font-size:.78rem; color:var(--admin-ink-soft);">Browse an image file directly from your computer or enter a web URL / asset path.</p>
+      </div>
+    </div>
+
+    <div id="productImageList" class="admin-image-list">
+      <!-- Dynamic Image URL cards will be populated by products.js -->
+    </div>
+
+    <button type="button" id="addImageUrlBtn" class="btn-add-image-url">
+      <span>➕</span> Add Another Image URL
+    </button>
   </div>
 
   <label class="auth-label">Product Description

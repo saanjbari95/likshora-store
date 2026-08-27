@@ -39,13 +39,17 @@
     let rawImg = p.image || (p.images && p.images.length > 0 ? (typeof p.images[0] === 'string' ? p.images[0] : p.images[0].url) : "");
     let imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawImg, true) : rawImg;
 
+    const stockQty = p.stock_quantity !== undefined ? p.stock_quantity : (p.stock !== undefined ? p.stock : 0);
+    const isOutOfStock = stockQty <= 0;
+
     return `
       <article class="product-card" data-id="${p.id}">
-        <div class="product-media">
+        <div class="product-media" style="position:relative;">
           ${imgPath ? '<img src="' + imgPath + '" alt="' + window.Formatters.escapeHTML(p.name) + '">' : ''}
+          ${isOutOfStock ? '<span style="position:absolute; top:.6em; left:.6em; background:rgba(0,0,0,.75); color:#fff; font-size:.68rem; font-weight:600; padding:.2em .6em; border-radius:3px; text-transform:uppercase;">Out of Stock</span>' : ''}
           <div class="product-actions">
             <a href="product-details.html?id=${p.id}" class="product-btn buy-now">View Details</a>
-            <button class="product-btn add-cart" data-add="${p.id}">Add to Cart</button>
+            <button class="product-btn add-cart" data-add="${p.id}" ${isOutOfStock ? 'disabled style="opacity:.5; cursor:not-allowed;"' : ''}>${isOutOfStock ? 'Out of Stock' : 'Add to Cart'}</button>
           </div>
         </div>
         <h3 class="product-name"><a href="product-details.html?id=${p.id}">${window.Formatters.escapeHTML(p.name)}</a></h3>

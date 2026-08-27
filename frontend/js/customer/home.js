@@ -112,17 +112,21 @@
         ? '<img src="' + imgPath + '" alt="' + window.Formatters.escapeHTML(p.name) + '">'
         : '<div class="media-slot" data-placeholder="Add product image"></div>';
 
+      const stockQty = p.stock_quantity !== undefined ? p.stock_quantity : (p.stock !== undefined ? p.stock : 0);
+      const isOutOfStock = stockQty <= 0;
+
       return `
         <article class="product-card" data-id="${pId}">
-          <div class="product-media" onclick="window.location.href='pages/customer/product-details.html?id=${pId}'" style="cursor:pointer;">
+          <div class="product-media" onclick="window.location.href='pages/customer/product-details.html?id=${pId}'" style="cursor:pointer; position:relative;">
             ${mediaHTML}
+            ${isOutOfStock ? '<span style="position:absolute; top:.6em; left:.6em; background:rgba(0,0,0,.75); color:#fff; font-size:.68rem; font-weight:600; padding:.2em .6em; border-radius:3px; text-transform:uppercase;">Out of Stock</span>' : ''}
           </div>
           <h3 class="product-name" onclick="window.location.href='pages/customer/product-details.html?id=${pId}'" style="cursor:pointer;">${window.Formatters.escapeHTML(p.name)}</h3>
           <p class="product-price">${priceHTML}</p>
 
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:.5em; margin-top:.8em;">
-            <button type="button" class="btn btn-outline product-btn" data-add="${pId}" style="padding:.5em .3em; font-size:.76rem;">Add to Bag</button>
-            <button type="button" class="btn btn-primary product-btn" data-buy="${pId}" style="padding:.5em .3em; font-size:.76rem;">Buy Now</button>
+            <button type="button" class="btn btn-outline product-btn" data-add="${pId}" ${isOutOfStock ? 'disabled style="opacity:.5; cursor:not-allowed;"' : ''} style="padding:.5em .3em; font-size:.76rem;">${isOutOfStock ? 'Out of Stock' : 'Add to Bag'}</button>
+            <button type="button" class="btn btn-primary product-btn" data-buy="${pId}" ${isOutOfStock ? 'disabled style="opacity:.5; cursor:not-allowed;"' : ''} style="padding:.5em .3em; font-size:.76rem;">Buy Now</button>
           </div>
         </article>
       `;
@@ -132,6 +136,12 @@
   function addToCart(id) {
     const product = PRODUCTS.find(function(p) { return String(p.id).trim() === String(id).trim(); });
     if (!product) return;
+
+    const stockQty = product.stock_quantity !== undefined ? product.stock_quantity : (product.stock !== undefined ? product.stock : 0);
+    if (stockQty <= 0) {
+      if (window.Toast) window.Toast.show("Sorry, this item is currently out of stock.");
+      return;
+    }
 
     const qty = 1;
     const itemToAdd = Object.assign({}, product, { qty: 1, size: 'M' });
@@ -248,10 +258,17 @@
     document.getElementById("drawerOverlay").classList.remove("open");
   }
 
-  function initHeroSlider() {
+  let heroSliderTimer = null;
+
+  function initHeroSlider(slidesData, defaultContent) {
     const slides = Array.from(document.querySelectorAll(".hero-slide"));
     const dotsWrap = document.getElementById("heroDots");
     if (!slides.length || !dotsWrap) return;
+
+    if (heroSliderTimer) {
+      clearInterval(heroSliderTimer);
+      heroSliderTimer = null;
+    }
 
     let index = 0;
     dotsWrap.innerHTML = "";
@@ -264,20 +281,49 @@
 
     const dots = Array.from(dotsWrap.children);
 
+    function updateHeroOverlay(i) {
+      const heroH1 = document.querySelector(".hero-content h1");
+      const heroSub = document.querySelector(".hero-content .hero-sub");
+      const heroCta = document.querySelector(".hero-content .btn-primary");
+      const currentSlide = slidesData && slidesData[i] ? slidesData[i] : null;
+
+      const fallbackTitle = (defaultContent && defaultContent.heroTitle) || "Kurtas cut for colour, comfort and everyday.";
+      const fallbackSub = (defaultContent && defaultContent.heroSubtitle) || "Handpicked kurtas and kurta sets in fabrics chosen for how they feel against skin, not just how they photograph.";
+      const fallbackCtaText = (defaultContent && defaultContent.heroCtaText) || "Shop the edit";
+
+      if (heroH1) {
+        const slideTitle = currentSlide && currentSlide.title ? currentSlide.title : fallbackTitle;
+        heroH1.innerHTML = window.Formatters ? window.Formatters.escapeHTML(slideTitle) : slideTitle;
+      }
+      if (heroSub) {
+        const slideSub = currentSlide ? (currentSlide.caption || currentSlide.subtitle || currentSlide.description || fallbackSub) : fallbackSub;
+        heroSub.textContent = slideSub;
+      }
+      if (heroCta) {
+        const slideCtaText = currentSlide ? (currentSlide.ctaText || currentSlide.cta_text || fallbackCtaText) : fallbackCtaText;
+        const slideCtaLink = currentSlide ? (currentSlide.ctaLink || currentSlide.cta_link || "#shop") : "#shop";
+        heroCta.textContent = slideCtaText;
+        heroCta.setAttribute("href", slideCtaLink);
+      }
+    }
+
     function goTo(i) {
+      if (!slides[index] || !slides[(i + slides.length) % slides.length]) return;
       slides[index].classList.remove("active");
-      dots[index].classList.remove("active");
+      if (dots[index]) dots[index].classList.remove("active");
       index = (i + slides.length) % slides.length;
       slides[index].classList.add("active");
-      dots[index].classList.add("active");
+      if (dots[index]) dots[index].classList.add("active");
+      updateHeroOverlay(index);
     }
 
     const prevBtn = document.getElementById("heroPrev");
     const nextBtn = document.getElementById("heroNext");
-    if (prevBtn) prevBtn.addEventListener("click", function() { goTo(index - 1); });
-    if (nextBtn) nextBtn.addEventListener("click", function() { goTo(index + 1); });
+    if (prevBtn) prevBtn.onclick = function() { goTo(index - 1); };
+    if (nextBtn) nextBtn.onclick = function() { goTo(index + 1); };
 
-    setInterval(function() { goTo(index + 1); }, 4500);
+    updateHeroOverlay(0);
+    heroSliderTimer = setInterval(function() { goTo(index + 1); }, 4500);
   }
 
   window.renderSearchResults = function(query) {
@@ -325,6 +371,9 @@
         const res = await window.ProductAPI.getSiteContent();
         if (res.success && res.data) {
           siteContent = res.data;
+          if (window.StorageUtils) {
+            window.StorageUtils.writeJSON("rv_site_content", siteContent);
+          }
         }
       } catch (e) {
         console.warn("Could not fetch site content from API, using fallback:", e);
@@ -347,7 +396,7 @@
       announceWrap.style.display = siteContent.announcementActive === false ? "none" : "";
     }
 
-    // 2. Hero Headline, Subtitle, CTA
+    // 2. Global Hero Headline, Subtitle, CTA Fallbacks
     const heroH1 = document.querySelector(".hero-content h1");
     const heroSub = document.querySelector(".hero-content .hero-sub");
     const heroCta = document.querySelector(".hero-content .btn-primary");
@@ -374,7 +423,7 @@
           const fallbackSrc = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawFallback, false) : rawFallback;
           return `
             <div class="hero-slide ${idx === 0 ? 'active' : ''}">
-              <img src="${src}" alt="${window.Formatters ? window.Formatters.escapeHTML(slide.caption || '') : (slide.caption || '')}" onerror="this.onerror=null; this.src='${fallbackSrc}';">
+              <img src="${src}" alt="${window.Formatters ? window.Formatters.escapeHTML(slide.title || slide.caption || '') : (slide.title || slide.caption || '')}" onerror="this.onerror=null; this.src='${fallbackSrc}';">
             </div>
           `;
         }).join("");
@@ -385,11 +434,85 @@
             return `<button class="hero-dot ${idx === 0 ? 'active' : ''}" data-slide="${idx}"></button>`;
           }).join("");
         }
-        initHeroSlider();
+        initHeroSlider(siteContent.heroSlides, siteContent);
       }
     }
 
-    // 4. Rotating Models Section (Marquee visual infinite loop track)
+    // 4. Banner 1 Section
+    if (siteContent.banner1) {
+      const b1 = siteContent.banner1;
+      const b1Sec = document.getElementById("banner1Section");
+      const b1Div = document.getElementById("banner1Divider");
+      const b1Eyebrow = document.getElementById("banner1Eyebrow");
+      const b1Title = document.getElementById("banner1Title");
+      const b1Desc = document.getElementById("banner1Description");
+      const b1Cta = document.getElementById("banner1Cta");
+      const b1Media = document.getElementById("banner1Media");
+
+      if (b1Sec) b1Sec.style.display = b1.isActive !== false ? "" : "none";
+      if (b1Div) b1Div.style.display = b1.isActive !== false ? "" : "none";
+      if (b1Eyebrow && b1.eyebrow) b1Eyebrow.textContent = b1.eyebrow;
+      if (b1Title && b1.title) b1Title.textContent = b1.title;
+      if (b1Desc && b1.description) b1Desc.textContent = b1.description;
+      if (b1Cta) {
+        if (b1.ctaText || b1.cta_text) b1Cta.textContent = (b1.ctaText || b1.cta_text) + " \u2192";
+        if (b1.ctaLink || b1.cta_link) b1Cta.setAttribute("href", b1.ctaLink || b1.cta_link);
+      }
+      if (b1Media && (b1.image || b1.image_url)) {
+        let b1Src = b1.image || b1.image_url;
+        b1Src = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(b1Src, false) : b1Src;
+        b1Media.innerHTML = `<img src="${b1Src}" alt="${window.Formatters ? window.Formatters.escapeHTML(b1.title || '') : (b1.title || '')}">`;
+      }
+    }
+
+    // 5. Banner 2 Section
+    if (siteContent.banner2) {
+      const b2 = siteContent.banner2;
+      const b2Sec = document.getElementById("banner2Section");
+      const b2Div = document.getElementById("banner2Divider");
+      const b2Eyebrow = document.getElementById("banner2Eyebrow");
+      const b2Title = document.getElementById("banner2Title");
+      const b2Desc = document.getElementById("banner2Description");
+      const b2Cta = document.getElementById("banner2Cta");
+      const b2Media = document.getElementById("banner2Media");
+
+      if (b2Sec) b2Sec.style.display = b2.isActive !== false ? "" : "none";
+      if (b2Div) b2Div.style.display = b2.isActive !== false ? "" : "none";
+      if (b2Eyebrow && b2.eyebrow) b2Eyebrow.textContent = b2.eyebrow;
+      if (b2Title && b2.title) b2Title.textContent = b2.title;
+      if (b2Desc && b2.description) b2Desc.textContent = b2.description;
+      if (b2Cta) {
+        if (b2.ctaText || b2.cta_text) b2Cta.textContent = (b2.ctaText || b2.cta_text) + " \u2192";
+        if (b2.ctaLink || b2.cta_link) b2Cta.setAttribute("href", b2.ctaLink || b2.cta_link);
+      }
+      if (b2Media && (b2.image || b2.image_url)) {
+        let b2Src = b2.image || b2.image_url;
+        b2Src = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(b2Src, false) : b2Src;
+        if (b2Src.endsWith(".mp4")) {
+          b2Media.innerHTML = `<video autoplay muted loop playsinline style="width:100%; height:100%; object-fit:cover;"><source src="${b2Src}" type="video/mp4"></video>`;
+        } else {
+          b2Media.innerHTML = `<img src="${b2Src}" alt="${window.Formatters ? window.Formatters.escapeHTML(b2.title || '') : (b2.title || '')}">`;
+        }
+      }
+    }
+
+    // 6. Section Titles (Categories, Best Collection, New Arrivals)
+    const catEyebrowEl = document.getElementById("categoriesEyebrow");
+    const catTitleEl = document.getElementById("categoriesTitle");
+    if (catEyebrowEl && siteContent.categoriesEyebrow) catEyebrowEl.textContent = siteContent.categoriesEyebrow;
+    if (catTitleEl && siteContent.categoriesTitle) catTitleEl.textContent = siteContent.categoriesTitle;
+
+    const bestEyebrowEl = document.getElementById("bestColEyebrow");
+    const bestTitleEl = document.getElementById("bestColTitle");
+    if (bestEyebrowEl && siteContent.bestCollectionEyebrow) bestEyebrowEl.textContent = siteContent.bestCollectionEyebrow;
+    if (bestTitleEl && siteContent.bestCollectionTitle) bestTitleEl.textContent = siteContent.bestCollectionTitle;
+
+    const newEyebrowEl = document.getElementById("newArrivalsEyebrow");
+    const newTitleEl = document.getElementById("newArrivalsTitle");
+    if (newEyebrowEl && siteContent.newArrivalsEyebrow) newEyebrowEl.textContent = siteContent.newArrivalsEyebrow;
+    if (newTitleEl && siteContent.newArrivalsTitle) newTitleEl.textContent = siteContent.newArrivalsTitle;
+
+    // 7. Rotating Models Section (Marquee visual infinite loop track)
     if (siteContent.rotatingModels && Array.isArray(siteContent.rotatingModels) && siteContent.rotatingModels.length > 0) {
       const marqueeTrack = document.getElementById("marqueeTrack");
       if (marqueeTrack) {
@@ -407,7 +530,7 @@
       }
     }
 
-    // 5. Footer Bio & Copyright
+    // 8. Footer Bio & Copyright
     const footerBio = document.querySelector(".footer-brand p");
     if (footerBio && siteContent.footerBrandBio) {
       footerBio.textContent = siteContent.footerBrandBio;

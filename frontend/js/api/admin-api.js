@@ -39,8 +39,21 @@ window.AdminAPI = (function() {
       return await window.APIClient.delete(`/products/${id}`);
     },
 
+    getInventoryProducts: async function() {
+      const res = await window.APIClient.get("/products/inventory");
+      if (res.success && res.data) {
+        const products = Array.isArray(res.data) ? res.data : (res.data.products || []);
+        return window.APIClient.response(true, products, null, res.status);
+      }
+      return res;
+    },
+
     updateStock: async function(id, stockQuantity) {
       return await window.APIClient.patch(`/products/${id}/stock`, { stock_quantity: stockQuantity });
+    },
+
+    updateBatchStock: async function(updates) {
+      return await window.APIClient.put("/products/inventory", { updates: updates });
     },
 
     uploadImage: async function(file) {

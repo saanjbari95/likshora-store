@@ -36,7 +36,8 @@
       if (countEl) countEl.textContent = `Showing ${customersList.length} customers`;
 
       if (customersList.length === 0) {
-        tableBody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:3em; color:var(--admin-ink-soft);">No customers match the search or filter.</td></tr>`;
+        const emptyMsg = (!search && statusFilter === "all") ? "No customers yet" : "No customers match the search or filter.";
+        tableBody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:3em; color:var(--admin-ink-soft);">${emptyMsg}</td></tr>`;
         return;
       }
 
@@ -63,7 +64,7 @@
               </div>
             </td>
             <td>${window.Formatters.escapeHTML(c.email || '')}</td>
-            <td>${c.phone ? '+91 ' + window.Formatters.escapeHTML(c.phone) : 'N/A'}</td>
+            <td>${c.phone ? window.Formatters.escapeHTML(c.phone) : 'N/A'}</td>
             <td><span class="status-pill ${verifyPillClass}">${verifyLabel}</span></td>
             <td><strong>${c.order_count || 0}</strong> orders</td>
             <td style="font-weight:600;">${window.Formatters.formatINR(c.total_spent || 0)}</td>

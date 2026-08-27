@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -45,10 +45,7 @@
         <li class="admin-nav-item"><a href="products.html"><span>🛍️</span> Products Catalog</a></li>
         <li class="admin-nav-item"><a href="inventory.html"><span>📦</span> Inventory &amp; Stock</a></li>
         <li class="admin-nav-item"><a href="orders.html"><span>📦</span> Orders &amp; Fulfillment</a></li>
-        <li class="admin-nav-item"><a href="shipping.html"><span>🚚</span> Shipping &amp; Logistics</a></li>
-        <li class="admin-nav-item"><a href="categories.html"><span>🏷️</span> Categories &amp; Collections</a></li>
         <li class="admin-nav-item"><a href="customers.html"><span>👥</span> Customer Records</a></li>
-        <li class="admin-nav-item"><a href="payments.html"><span>💳</span> Payment Logs</a></li>
         <li class="admin-nav-item active"><a href="website-content.html"><span>🌐</span> Website Content</a></li>
         <li class="admin-nav-item"><a href="settings.html"><span>⚙️</span> Portal Settings</a></li>
       </ul>
@@ -105,6 +102,136 @@
               <div id="heroSlidesAdminList" style="display:flex; flex-direction:column; gap:.8em;">
                 <!-- Injected dynamically by website-content.js -->
               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Homepage Banner 1 Section Card -->
+        <div class="admin-card">
+          <div class="admin-card-head">
+            <h3 class="admin-card-title">Homepage Banner 1 Management (Promotional Banner 1)</h3>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:1.2em;">
+            <div class="form-grid-2">
+              <label class="auth-label">Banner 1 Eyebrow / Tagline
+                <input type="text" id="contentBanner1Eyebrow" class="auth-input">
+              </label>
+
+              <label class="auth-label">Banner 1 Heading / Title
+                <input type="text" id="contentBanner1Title" class="auth-input">
+              </label>
+            </div>
+
+            <label class="auth-label">Banner 1 Description &amp; Text
+              <textarea id="contentBanner1Description" class="auth-input" rows="2" style="font-family:var(--font-body);"></textarea>
+            </label>
+
+            <div class="form-grid-2">
+              <label class="auth-label">Banner 1 Button Label (CTA)
+                <input type="text" id="contentBanner1CtaText" class="auth-input">
+              </label>
+
+              <label class="auth-label">Banner 1 Button Target Link / URL
+                <input type="text" id="contentBanner1CtaLink" class="auth-input">
+              </label>
+            </div>
+
+            <label class="auth-label">Banner 1 Image URL / Reference
+              <div style="display:flex; gap:.8em; align-items:center;">
+                <input type="text" id="contentBanner1Image" class="auth-input" style="flex:1;">
+                <label class="btn-admin-secondary" style="font-size:.78rem; padding:.6em 1em; cursor:pointer; white-space:nowrap;">
+                  📁 Browse &amp; Replace Image
+                  <input type="file" id="contentBanner1File" accept="image/*" style="display:none;">
+                </label>
+              </div>
+            </label>
+
+            <label style="display:flex; align-items:center; gap:.6em; cursor:pointer; font-size:.88rem; font-weight:500;">
+              <input type="checkbox" id="contentBanner1Active" checked> Enable Banner 1 on Homepage
+            </label>
+          </div>
+        </div>
+
+        <!-- Homepage Banner 2 Section Card -->
+        <div class="admin-card">
+          <div class="admin-card-head">
+            <h3 class="admin-card-title">Homepage Banner 2 Management (Promotional / Craft Banner 2)</h3>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:1.2em;">
+            <div class="form-grid-2">
+              <label class="auth-label">Banner 2 Eyebrow / Tagline
+                <input type="text" id="contentBanner2Eyebrow" class="auth-input">
+              </label>
+
+              <label class="auth-label">Banner 2 Heading / Title
+                <input type="text" id="contentBanner2Title" class="auth-input">
+              </label>
+            </div>
+
+            <label class="auth-label">Banner 2 Description &amp; Text
+              <textarea id="contentBanner2Description" class="auth-input" rows="2" style="font-family:var(--font-body);"></textarea>
+            </label>
+
+            <div class="form-grid-2">
+              <label class="auth-label">Banner 2 Button Label (CTA)
+                <input type="text" id="contentBanner2CtaText" class="auth-input">
+              </label>
+
+              <label class="auth-label">Banner 2 Button Target Link / URL
+                <input type="text" id="contentBanner2CtaLink" class="auth-input">
+              </label>
+            </div>
+
+            <label class="auth-label">Banner 2 Image/Media URL / Reference
+              <div style="display:flex; gap:.8em; align-items:center;">
+                <input type="text" id="contentBanner2Image" class="auth-input" style="flex:1;">
+                <label class="btn-admin-secondary" style="font-size:.78rem; padding:.6em 1em; cursor:pointer; white-space:nowrap;">
+                  📁 Browse &amp; Replace Image
+                  <input type="file" id="contentBanner2File" accept="image/*,video/*" style="display:none;">
+                </label>
+              </div>
+            </label>
+
+            <label style="display:flex; align-items:center; gap:.6em; cursor:pointer; font-size:.88rem; font-weight:500;">
+              <input type="checkbox" id="contentBanner2Active" checked> Enable Banner 2 on Homepage
+            </label>
+          </div>
+        </div>
+
+        <!-- Homepage Section Headings Card -->
+        <div class="admin-card">
+          <div class="admin-card-head">
+            <h3 class="admin-card-title">Homepage Section Headings &amp; Titles</h3>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:1.2em;">
+            <div class="form-grid-2">
+              <label class="auth-label">Categories Section Eyebrow
+                <input type="text" id="contentCategoriesEyebrow" class="auth-input">
+              </label>
+              <label class="auth-label">Categories Section Title
+                <input type="text" id="contentCategoriesTitle" class="auth-input">
+              </label>
+            </div>
+
+            <div class="form-grid-2">
+              <label class="auth-label">Best Collection Eyebrow
+                <input type="text" id="contentBestColEyebrow" class="auth-input">
+              </label>
+              <label class="auth-label">Best Collection Title
+                <input type="text" id="contentBestColTitle" class="auth-input">
+              </label>
+            </div>
+
+            <div class="form-grid-2">
+              <label class="auth-label">New Arrivals Eyebrow
+                <input type="text" id="contentNewArrivalsEyebrow" class="auth-input">
+              </label>
+              <label class="auth-label">New Arrivals Title
+                <input type="text" id="contentNewArrivalsTitle" class="auth-input">
+              </label>
             </div>
           </div>
         </div>

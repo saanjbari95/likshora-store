@@ -58,6 +58,7 @@ def serialize_product(product: Product, include_details: bool = True) -> dict:
             {
                 "id": img.id,
                 "image_url": img.image_url,
+                "url": img.image_url,
                 "alt_text": img.alt_text,
                 "display_order": img.display_order,
                 "is_primary": img.is_primary,
@@ -341,26 +342,32 @@ def create_product():
     db.session.flush()
 
     # Save images if provided in request
+    images_list = data.get("images")
     image_url = data.get("image") or data.get("image_url")
-    if image_url:
+
+    if images_list and isinstance(images_list, list):
+        added_urls = set()
+        order_idx = 0
+        for img_item in images_list:
+            url = img_item if isinstance(img_item, str) else (img_item.get("url") or img_item.get("image_url"))
+            if url and isinstance(url, str) and url.strip():
+                clean_url = url.strip()
+                if clean_url not in added_urls:
+                    added_urls.add(clean_url)
+                    db.session.add(ProductImage(
+                        product_id=product.id,
+                        image_url=clean_url,
+                        is_primary=(order_idx == 0),
+                        display_order=order_idx,
+                    ))
+                    order_idx += 1
+    elif image_url and str(image_url).strip():
         db.session.add(ProductImage(
             product_id=product.id,
-            image_url=image_url,
+            image_url=str(image_url).strip(),
             is_primary=True,
             display_order=0,
         ))
-
-    images_list = data.get("images")
-    if images_list and isinstance(images_list, list):
-        for idx, img_item in enumerate(images_list):
-            url = img_item if isinstance(img_item, str) else (img_item.get("url") or img_item.get("image_url"))
-            if url and url != image_url:
-                db.session.add(ProductImage(
-                    product_id=product.id,
-                    image_url=url,
-                    is_primary=False,
-                    display_order=idx + 1,
-                ))
 
     db.session.commit()
 
@@ -469,15 +476,35 @@ def update_product(product_id):
     if "is_trending" in data:
         product.is_trending = bool(data["is_trending"])
 
-    # Update primary image if passed
+    # Update images if passed
+    images_list = data.get("images")
     image_url = data.get("image") or data.get("image_url")
-    if image_url:
+
+    if images_list is not None and isinstance(images_list, list):
+        ProductImage.query.filter_by(product_id=product_id).delete()
+        added_urls = set()
+        order_idx = 0
+        for img_item in images_list:
+            url = img_item if isinstance(img_item, str) else (img_item.get("url") or img_item.get("image_url"))
+            if url and isinstance(url, str) and url.strip():
+                clean_url = url.strip()
+                if clean_url not in added_urls:
+                    added_urls.add(clean_url)
+                    db.session.add(ProductImage(
+                        product_id=product_id,
+                        image_url=clean_url,
+                        is_primary=(order_idx == 0),
+                        display_order=order_idx,
+                    ))
+                    order_idx += 1
+    elif image_url and str(image_url).strip():
+        clean_primary = str(image_url).strip()
         ProductImage.query.filter_by(product_id=product_id).update({"is_primary": False})
-        primary_img = ProductImage.query.filter_by(product_id=product_id, image_url=image_url).first()
+        primary_img = ProductImage.query.filter_by(product_id=product_id, image_url=clean_primary).first()
         if primary_img:
             primary_img.is_primary = True
         else:
-            db.session.add(ProductImage(product_id=product_id, image_url=image_url, is_primary=True, display_order=0))
+            db.session.add(ProductImage(product_id=product_id, image_url=clean_primary, is_primary=True, display_order=0))
 
     db.session.commit()
 
@@ -539,6 +566,65 @@ def update_product_stock(product_id):
             "in_stock": product.stock_quantity > 0,
         }
     }), 200
+
+
+@api_v1.route("/products/inventory", methods=["GET"])
+def get_products_inventory():
+    """Retrieve real-time product inventory list (active products only)."""
+    seed_catalog_if_empty()
+    products = (
+        Product.query.options(joinedload(Product.category), selectinload(Product.images))
+        .filter(Product.is_active == True)
+        .order_by(Product.id.asc())
+        .all()
+    )
+
+    return jsonify({
+        "success": True,
+        "data": [serialize_product(p, include_details=True) for p in products]
+    }), 200
+
+
+@api_v1.route("/products/inventory", methods=["PUT", "PATCH"])
+@require_admin
+def batch_update_inventory():
+    """Batch update product stock quantities (Admin-only)."""
+    data = request.get_json() or {}
+    updates = data.get("updates") if "updates" in data else data.get("items")
+
+    if updates is None or not isinstance(updates, list):
+        raise APIException("A list of stock updates is required", status_code=400, code="VALIDATION_ERROR")
+
+    updated_items = []
+    for item in updates:
+        prod_id = item.get("id") if "id" in item else item.get("product_id")
+        stock_val = item.get("stock_quantity") if "stock_quantity" in item else item.get("stock")
+
+        if prod_id is None or stock_val is None:
+            raise APIException("Each update must contain product id and stock quantity", status_code=400, code="VALIDATION_ERROR")
+
+        try:
+            new_stock = int(stock_val)
+            if new_stock < 0:
+                raise ValueError()
+        except (ValueError, TypeError):
+            raise APIException(f"Invalid stock_quantity '{stock_val}' for product {prod_id}", status_code=400, code="INVALID_STOCK")
+
+        product = db.session.get(Product, int(prod_id))
+        if not product or not product.is_active:
+            raise APIException(f"Product {prod_id} not found or inactive", status_code=404, code="PRODUCT_NOT_FOUND")
+
+        product.stock_quantity = new_stock
+        updated_items.append(serialize_product(product, include_details=False))
+
+    db.session.commit()
+
+    return jsonify({
+        "success": True,
+        "message": f"Successfully updated stock for {len(updated_items)} product(s)",
+        "data": updated_items
+    }), 200
+
 
 
 @api_v1.route("/products/<int:product_id>/images", methods=["POST"])

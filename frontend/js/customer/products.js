@@ -60,7 +60,7 @@
 
     const isWishlisted = Boolean(wishlistState[p.id]);
     if (!cardQuantities[p.id]) cardQuantities[p.id] = 1;
-    const stockQty = p.stock_quantity !== undefined ? p.stock_quantity : (p.stock !== undefined ? p.stock : 10);
+    const stockQty = p.stock_quantity !== undefined ? p.stock_quantity : (p.stock !== undefined ? p.stock : 0);
     const isOutOfStock = stockQty <= 0;
 
     return `
@@ -210,6 +210,12 @@
   function addToCart(id) {
     const product = findProductById(id);
     if (!product) return;
+
+    const stockQty = product.stock_quantity !== undefined ? product.stock_quantity : (product.stock !== undefined ? product.stock : 0);
+    if (stockQty <= 0) {
+      if (window.Toast) window.Toast.show("Sorry, this item is currently out of stock.");
+      return;
+    }
 
     const qty = 1;
     const itemToAdd = Object.assign({}, product, { qty: 1, size: 'M' });

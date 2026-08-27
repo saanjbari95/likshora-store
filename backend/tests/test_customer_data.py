@@ -242,3 +242,46 @@ def test_admin_profile_and_password_endpoints(client, test_setup):
     assert res.status_code == 200
     assert res.json["success"] is True
 
+
+def test_signup_to_admin_customer_records_integration(client, test_setup, monkeypatch):
+    """Verify complete pipeline: Customer Signup -> Database -> Admin GET /admin/customers API."""
+    headers_admin = {"Authorization": f"Bearer dev-admin-token-{test_setup['admin_email']}"}
+
+    # Mock Supabase signup response
+    monkeypatch.setattr(
+        "app.auth.supabase_client.supabase_auth.signup",
+        lambda email, password, user_metadata: {"user": {"id": "supa-uuid-new-cust", "email_confirmed_at": "2026-08-27T00:00:00Z"}}
+    )
+
+    # 1. Customer Signup
+    signup_payload = {
+        "name": "Customer Real",
+        "email": "realcustomer@example.com",
+        "phone": "9876543999",
+        "password": "Password123!"
+    }
+    signup_res = client.post("/api/v1/auth/signup", json=signup_payload)
+    assert signup_res.status_code == 201
+
+    # 2. Database verification
+    db_user = User.query.filter_by(email="realcustomer@example.com").first()
+    assert db_user is not None
+    assert db_user.name == "Customer Real"
+    assert db_user.phone == "9876543999"
+    assert db_user.role == "customer"
+
+    # 3. Admin API verification
+    admin_res = client.get("/api/v1/admin/customers", headers=headers_admin)
+    assert admin_res.status_code == 200
+    customers = admin_res.json["data"]
+
+    matched = [c for c in customers if c["email"] == "realcustomer@example.com"]
+    assert len(matched) == 1
+    c_rec = matched[0]
+    assert c_rec["name"] == "Customer Real"
+    assert c_rec["email"] == "realcustomer@example.com"
+    assert c_rec["phone"] == "9876543999"
+    assert "password" not in c_rec
+    assert "password_hash" not in c_rec
+
+

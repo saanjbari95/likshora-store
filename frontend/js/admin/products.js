@@ -90,22 +90,27 @@
   }
 
   async function loadProductsFromAPI() {
-    if (window.AdminAPI && window.AdminAPI.getAdminProducts) {
+    if (window.AdminAPI) {
       try {
-        const res = await window.AdminAPI.getAdminProducts();
+        const isInventoryPage = window.location.pathname.includes("inventory.html");
+        const apiFunc = (isInventoryPage && window.AdminAPI.getInventoryProducts)
+          ? window.AdminAPI.getInventoryProducts
+          : window.AdminAPI.getAdminProducts;
+
+        const res = await apiFunc();
         if (res.success && res.data) {
           const list = Array.isArray(res.data) ? res.data : (res.data.products || []);
           if (Array.isArray(list)) {
             products = list.map(function(p) {
               return {
                 id: p.id,
-                sku: p.sku || "SKU-N/A",
+                sku: p.sku || ("PROD-" + p.id),
                 name: p.name,
                 price: p.selling_price !== undefined ? p.selling_price : p.price,
                 was: p.list_price !== undefined ? p.list_price : p.compare_at_price,
                 category: typeof p.category === 'object' ? (p.category ? p.category.slug : 'kurtis') : (p.category || 'kurtis'),
                 stock: p.stock_quantity !== undefined ? p.stock_quantity : (p.stock || 0),
-                status: p.is_active ? "Active" : "Draft",
+                status: p.is_active ? (p.stock_quantity === 0 ? "Out of Stock" : "Active") : "Draft",
                 description: p.description || "",
                 tagline: p.tagline || "",
                 tags: p.tags || "",
@@ -361,17 +366,19 @@
                 <span style="font-size:.76rem; color:var(--admin-ink-soft); font-weight:500;">OR enter Web URL / Asset Path:</span>
               </div>
 
-              <input type="text" class="auth-input image-url-input" data-index="${index}" value="${window.Formatters ? window.Formatters.escapeHTML(item.url) : item.url}" placeholder="https://example.com/product-image.jpg or assets/..." style="font-size:.84rem;">
+              <div style="display:flex; gap:.4em; align-items:center;">
+                <input type="text" class="auth-input image-url-input" data-index="${index}" value="${window.Formatters ? window.Formatters.escapeHTML(item.url) : item.url}" placeholder="https://example.com/product-image.jpg or assets/..." style="font-size:.84rem; flex:1;">
+                <button type="button" class="btn-add-image-plus" data-index="${index}" title="Add New Product Image URL" style="height:38px; width:38px; min-width:38px; font-weight:bold; font-size:1.2rem; border-radius:4px; cursor:pointer; background:var(--admin-gold, #c89b3c); color:#fff; border:none; display:inline-flex; align-items:center; justify-content:center;">+</button>
+                ${imageState.length > 1 ? `
+                  <button type="button" class="btn-admin-danger btn-remove-image" data-index="${index}" title="Remove Image Field" style="height:38px; padding:0 .8em; font-size:.8rem; display:inline-flex; align-items:center;">
+                    ✕
+                  </button>
+                ` : ''}
+              </div>
 
-              <div class="image-error-text" style="color:var(--admin-danger); font-size:.76rem; display:${item.status === 'error' ? 'block' : 'none'};">
+              <div class="image-error-text" style="color:var(--admin-danger); font-size:.76rem; display:${item.status === 'error' ? 'block' : 'none'}; margin-top:.3em;">
                 ${window.Formatters ? window.Formatters.escapeHTML(item.errorMsg || '') : item.errorMsg}
               </div>
-            </div>
-
-            <div style="display:flex; flex-direction:column; gap:.4em; align-items:flex-end;">
-              <button type="button" class="btn-admin-danger btn-remove-image" data-index="${index}" style="padding:.4em .8em; font-size:.78rem;">
-                ✕ Remove
-              </button>
             </div>
           </div>
         `;
@@ -463,11 +470,31 @@
       });
 
       imageContainer.addEventListener("click", function(e) {
+        const plusBtn = e.target.closest(".btn-add-image-plus");
+        if (plusBtn) {
+          const index = parseInt(plusBtn.dataset.index, 10);
+          const insertIdx = !isNaN(index) ? index + 1 : imageState.length;
+          imageState.splice(insertIdx, 0, {
+            id: "img_" + Date.now().toString(36) + "_" + Math.random().toString(36).substr(2, 4),
+            url: "",
+            status: "pending",
+            errorMsg: ""
+          });
+          renderImageSection();
+          const inputs = imageContainer ? imageContainer.querySelectorAll(".image-url-input") : [];
+          const targetInput = inputs[insertIdx] || inputs[inputs.length - 1];
+          if (targetInput) targetInput.focus();
+          return;
+        }
+
         const removeBtn = e.target.closest(".btn-remove-image");
         if (removeBtn) {
           const index = parseInt(removeBtn.dataset.index, 10);
           if (!isNaN(index)) {
             imageState.splice(index, 1);
+            if (imageState.length === 0) {
+              imageState = [{ id: "img_1", url: "", status: "pending", errorMsg: "" }];
+            }
             renderImageSection();
             if (window.Toast) window.Toast.show("Image removed.");
           }
@@ -624,6 +651,11 @@
       }
     }
 
+    if (products.length === 0) {
+      tableBody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:3em; color:var(--admin-ink-soft);">No inventory products found in database catalog.</td></tr>`;
+      return;
+    }
+
     tableBody.innerHTML = products.map(function(p) {
       const effectiveStock = pendingStockChanges.hasOwnProperty(p.id) ? pendingStockChanges[p.id] : p.stock;
       const isModified = pendingStockChanges.hasOwnProperty(p.id) && pendingStockChanges[p.id] !== p.stock;
@@ -636,13 +668,28 @@
       let rowBg = isModified ? 'style="background-color: rgba(200, 155, 60, 0.08);"' : '';
       let modBadge = isModified ? `<span style="font-size:.74rem; color:var(--admin-gold); font-weight:600; margin-left:.5em;">(Modified)</span>` : '';
 
+      let imgPath = p.image || (p.images && p.images.length > 0 ? (typeof p.images[0] === 'string' ? p.images[0] : (p.images[0].image_url || p.images[0].url)) : "");
+      if (imgPath && !imgPath.startsWith("http") && !imgPath.startsWith("../")) {
+        imgPath = "../../" + imgPath;
+      }
+
       return `
         <tr data-id="${p.id}" ${rowBg}>
-          <td style="font-weight:600;">${p.sku || p.id}</td>
-          <td><strong>${window.Formatters ? window.Formatters.escapeHTML(p.name) : p.name}</strong>${modBadge}</td>
-          <td style="text-transform:capitalize;">${p.category}</td>
-          <td><span class="status-pill ${statusClass}">${statusLabel}</span></td>
-          <td>
+          <td style="font-weight:600; vertical-align:middle;">${p.sku || ('PROD-' + p.id)}</td>
+          <td style="vertical-align:middle;">
+            <div style="display:flex; align-items:center; gap:0.8em;">
+              <div style="width:36px; height:36px; border-radius:4px; overflow:hidden; background:var(--sand-deep); flex-shrink:0;">
+                ${imgPath ? '<img src="' + imgPath + '" style="width:100%; height:100%; object-fit:cover;" onerror="this.style.display=\'none\';">' : ''}
+              </div>
+              <div>
+                <strong style="font-size:.9rem;">${window.Formatters ? window.Formatters.escapeHTML(p.name) : p.name}</strong>${modBadge}
+                <p style="margin:0; font-size:.74rem; color:var(--admin-ink-soft);">ID: #${p.id}</p>
+              </div>
+            </div>
+          </td>
+          <td style="text-transform:capitalize; vertical-align:middle;">${p.category}</td>
+          <td style="vertical-align:middle;"><span class="status-pill ${statusClass}">${statusLabel}</span></td>
+          <td style="vertical-align:middle;">
             <div class="cart-qty-wrap" style="height:34px;">
               <button type="button" class="qty-btn" data-inv-adjust="${p.id}" data-delta="-1">–</button>
               <input type="number" class="qty-val-input" data-inv-input="${p.id}" value="${effectiveStock}" min="0" style="width:55px; text-align:center; border:1px solid var(--admin-border); border-radius:4px; font-weight:600; font-size:.88rem; color:var(--admin-ink); margin:0 .2em; background:var(--white);">
@@ -707,32 +754,36 @@
           return;
         }
 
+        const updates = modifiedIds.map(function(id) {
+          return { id: parseInt(id, 10), stock_quantity: pendingStockChanges[id] };
+        });
+
         try {
-          let updatedCount = 0;
-          for (let i = 0; i < modifiedIds.length; i++) {
-            const id = modifiedIds[i];
-            const newStock = pendingStockChanges[id];
-            const prod = products.find(function(p) { return String(p.id) === String(id); });
-            if (prod && prod.stock !== newStock) {
+          let res;
+          if (window.AdminAPI && window.AdminAPI.updateBatchStock) {
+            res = await window.AdminAPI.updateBatchStock(updates);
+          } else {
+            let count = 0;
+            for (let i = 0; i < updates.length; i++) {
+              const u = updates[i];
               if (window.AdminAPI && window.AdminAPI.updateStock) {
-                await window.AdminAPI.updateStock(id, newStock);
+                await window.AdminAPI.updateStock(u.id, u.stock_quantity);
+                count++;
               }
-              prod.stock = newStock;
-              if (prod.stock === 0) {
-                prod.status = "Out of Stock";
-              } else if (prod.status === "Out of Stock") {
-                prod.status = "Active";
-              }
-              updatedCount++;
             }
+            res = { success: true, count: count };
           }
 
-          saveProducts();
-          pendingStockChanges = {};
-          renderInventoryPage();
+          if (res && res.success) {
+            const updatedCount = updates.length;
+            pendingStockChanges = {};
+            await loadProductsFromAPI();
 
-          if (window.Toast) {
-            window.Toast.show(`Successfully saved stock changes for ${updatedCount} product${updatedCount > 1 ? 's' : ''}!`);
+            if (window.Toast) {
+              window.Toast.show(`Successfully saved stock changes for ${updatedCount} product${updatedCount > 1 ? 's' : ''}!`);
+            }
+          } else {
+            throw new Error(res ? res.message : "Stock update failed");
           }
         } catch (err) {
           console.error("Error saving inventory changes:", err);

@@ -62,7 +62,7 @@
     });
 
     if (fallbackProd && fallbackProd.images && fallbackProd.images.length > 0) {
-      if (!currentProduct.images || !Array.isArray(currentProduct.images) || currentProduct.images.length <= 1) {
+      if (!currentProduct.images || !Array.isArray(currentProduct.images) || currentProduct.images.length === 0) {
         currentProduct.images = fallbackProd.images;
       }
     }
@@ -98,6 +98,38 @@
     // Ratings
     if (ratingStars) ratingStars.textContent = "★".repeat(Math.floor(currentProduct.rating || 5));
     if (ratingCount) ratingCount.textContent = `(${currentProduct.reviews || 24} customer reviews)`;
+
+    // Real Stock Availability check
+    const stockQty = currentProduct.stock_quantity !== undefined ? currentProduct.stock_quantity : (currentProduct.stock !== undefined ? currentProduct.stock : 0);
+    const isOutOfStock = stockQty <= 0;
+
+    const pdpAddBtn = document.getElementById("pdpAddToCartBtn");
+    const pdpBuyBtn = document.getElementById("pdpBuyNowBtn");
+    if (isOutOfStock) {
+      if (pdpAddBtn) {
+        pdpAddBtn.disabled = true;
+        pdpAddBtn.style.opacity = "0.5";
+        pdpAddBtn.style.cursor = "not-allowed";
+        pdpAddBtn.textContent = "Out of Stock";
+      }
+      if (pdpBuyBtn) {
+        pdpBuyBtn.disabled = true;
+        pdpBuyBtn.style.opacity = "0.5";
+        pdpBuyBtn.style.cursor = "not-allowed";
+      }
+    } else {
+      if (pdpAddBtn) {
+        pdpAddBtn.disabled = false;
+        pdpAddBtn.style.opacity = "1";
+        pdpAddBtn.style.cursor = "pointer";
+        pdpAddBtn.textContent = "Add to Bag";
+      }
+      if (pdpBuyBtn) {
+        pdpBuyBtn.disabled = false;
+        pdpBuyBtn.style.opacity = "1";
+        pdpBuyBtn.style.cursor = "pointer";
+      }
+    }
 
     // Multi-Image Gallery Setup & Extraction
     let galleryImages = [];
@@ -283,7 +315,7 @@
     if (pdpAddBtn) {
       pdpAddBtn.addEventListener("click", function() {
         if (!currentProduct) return;
-        const stockQty = currentProduct.stock_quantity !== undefined ? currentProduct.stock_quantity : (currentProduct.stock !== undefined ? currentProduct.stock : 10);
+        const stockQty = currentProduct.stock_quantity !== undefined ? currentProduct.stock_quantity : (currentProduct.stock !== undefined ? currentProduct.stock : 0);
         if (stockQty <= 0) {
           if (window.Toast) window.Toast.show("Sorry, this item is currently out of stock.");
           return;

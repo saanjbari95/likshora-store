@@ -253,3 +253,60 @@ def test_admin_add_and_delete_product_image(client, app, admin_user, sample_cata
         headers={"Authorization": "Bearer mock-admin-token"},
     )
     assert res_del.status_code == 200
+
+
+def test_get_products_inventory(client, sample_catalog):
+    """Test GET /api/v1/products/inventory returns active products and excludes deactivated ones."""
+    response = client.get("/api/v1/products/inventory")
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data["success"] is True
+    assert len(data["data"]) == 3
+
+    # Deactivate one product
+    with client.application.app_context():
+        prod = Product.query.filter_by(sku="JNS-MEN-001").first()
+        prod.is_active = False
+        db.session.commit()
+
+    res_after = client.get("/api/v1/products/inventory")
+    assert res_after.status_code == 200
+    data_after = res_after.get_json()
+    assert len(data_after["data"]) == 2
+    skus = [p["sku"] for p in data_after["data"]]
+    assert "JNS-MEN-001" not in skus
+
+
+def test_batch_update_inventory(client, app, admin_user, sample_catalog, monkeypatch):
+    """Test PUT /api/v1/products/inventory batch updates product stock levels."""
+    with app.app_context():
+        p1 = Product.query.filter_by(sku="JNS-MEN-001").first()
+        p2 = Product.query.filter_by(sku="SHT-MEN-002").first()
+        p1_id, p2_id = p1.id, p2.id
+
+    monkeypatch.setattr(
+        "app.auth.decorators.supabase_auth.verify_token",
+        lambda t: {"id": admin_user["supabase_uid"], "email": admin_user["email"]},
+    )
+
+    response = client.put(
+        "/api/v1/products/inventory",
+        json={
+            "updates": [
+                {"id": p1_id, "stock_quantity": 8},
+                {"id": p2_id, "stock_quantity": 30},
+            ]
+        },
+        headers={"Authorization": "Bearer mock-admin-token"},
+    )
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data["success"] is True
+
+    # Verify updated stock in database
+    with app.app_context():
+        p1_refreshed = db.session.get(Product, p1_id)
+        p2_refreshed = db.session.get(Product, p2_id)
+        assert p1_refreshed.stock_quantity == 8
+        assert p2_refreshed.stock_quantity == 30
+
