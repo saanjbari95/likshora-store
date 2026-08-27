@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -6,13 +6,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>LIKSHORA — Admin Portal</title>
   <script>
-    // Auth Guard: check if user has a valid session, otherwise redirect to login
-    var session = localStorage.getItem("rv_admin_session");
-    var token = localStorage.getItem("rv_access_token");
-    if (!session || session === "null" || !token || token === "null") {
+    // Auth Guard: check if user has a valid admin session, otherwise redirect to login
+    try {
+      var rawSession = localStorage.getItem("rv_admin_session");
+      var rawToken = localStorage.getItem("rv_access_token");
+      var session = rawSession && rawSession !== "null" ? rawSession : null;
+      var token = rawToken && rawToken !== "null" ? rawToken : null;
+      if (!session || !token) {
+        window.location.replace("/admin/pages/login.html");
+      } else {
+        window.location.replace("/admin/pages/dashboard.html");
+      }
+    } catch (e) {
       window.location.replace("/admin/pages/login.html");
-    } else {
-      window.location.replace("/admin/pages/dashboard.html");
     }
   </script>
 </head>

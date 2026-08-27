@@ -51,12 +51,11 @@ DEFAULT_HERO_SLIDES = [
 ]
 
 DEFAULT_ROTATING_MODELS = [
-    {"name": "Model photo 1", "image_url": "../../assets/images/products/model-photo-1.jpg", "display_order": 0},
-    {"name": "Model photo 2", "image_url": "../../assets/images/products/model-photo-2.jpg", "display_order": 1},
-    {"name": "Model photo 3", "image_url": "../../assets/images/products/model-photo-3.jpg", "display_order": 2},
-    {"name": "Model photo 4", "image_url": "../../assets/images/products/model-photo-4.jpg", "display_order": 3},
-    {"name": "Model photo 6", "image_url": "../../assets/images/products/model-photo-6.jpg", "display_order": 4},
-    {"name": "Model photo 7", "image_url": "../../assets/images/products/model-photo-7.jpg", "display_order": 5},
+    {"name": "Model Photo 1", "image_url": "assets/images/MODEL MARQUEE/IMG_3167.JPG.jpeg", "display_order": 0},
+    {"name": "Model Photo 2", "image_url": "assets/images/MODEL MARQUEE/IMG_3177.JPG.jpeg", "display_order": 1},
+    {"name": "Model Photo 3", "image_url": "assets/images/MODEL MARQUEE/IMG_3192.JPG.jpeg", "display_order": 2},
+    {"name": "Model Photo 4", "image_url": "assets/images/MODEL MARQUEE/IMG_3193.JPG.jpeg", "display_order": 3},
+    {"name": "Model Photo 5", "image_url": "assets/images/MODEL MARQUEE/IMG_3223.JPG.jpeg", "display_order": 4},
 ]
 
 

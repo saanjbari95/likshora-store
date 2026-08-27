@@ -73,10 +73,11 @@ def seed_catalog_if_empty():
     """Seed initial categories, products, and gallery images if catalog database is empty."""
     if Category.query.count() == 0:
         default_cats = [
-            Category(name="Printed Kurtis", slug="kurtis", description="Breathable cotton dailywear kurtis", image_url="../../assets/images/products/product-kurti-1.jpg", is_active=True),
-            Category(name="Kurta Sets", slug="sets", description="Paired with matching dupattas and bottoms", image_url="../../assets/images/products/product-kurti-2.jpg", is_active=True),
-            Category(name="Co-ord Sets", slug="coords", description="Contemporary short kurtis paired with flared trousers", image_url="../../assets/images/products/product-kurti-3.jpg", is_active=True),
-            Category(name="Festive Edit", slug="festive", description="Rich maroons, zari gold highlights for celebrations", image_url="../../assets/images/products/product-kurti-5.jpg", is_active=True),
+            Category(name="Neer", slug="neer", description="Elegant handcrafted cotton kurtas cut for effortless daily grace.", image_url="assets/images/categories/NEER.jpeg", is_active=True),
+            Category(name="Noor", slug="noor", description="Luminous, festive edit featuring intricate artisanal details.", image_url="assets/images/categories/NOOR.jpeg", is_active=True),
+            Category(name="Preet", slug="preet", description="Charming silhouette sets designed for soft comfort and warmth.", image_url="assets/images/categories/PREET.jpeg", is_active=True),
+            Category(name="Reet", slug="reet", description="Timeless traditional heritage kurtas with authentic embroidery.", image_url="assets/images/categories/REET.jpeg", is_active=True),
+            Category(name="Vanya", slug="vanya", description="Modern co-ord ensembles crafted for breathable contemporary luxury.", image_url="assets/images/categories/VANYA.jpeg", is_active=True),
         ]
         for c in default_cats:
             db.session.add(c)
@@ -85,14 +86,100 @@ def seed_catalog_if_empty():
     if Product.query.count() == 0:
         cats_by_slug = {c.slug: c.id for c in Category.query.all()}
         default_prods = [
-            {"sku": "AK01-RUST", "name": "Rust Bell-Sleeve Printed Kurti", "slug": "rust-bell-sleeve-printed-kurti", "price": 2299, "compare_at_price": 2799, "category_slug": "kurtis", "stock_quantity": 3, "description": "Breathable 100% cotton printed kurti with bell sleeves.", "image_url": "../../assets/images/products/product-kurti-1.jpg", "gallery": ["../../assets/images/products/product-kurti-1.jpg", "../../assets/images/products/kurti1.jpg.jpeg", "../../assets/images/products/kurti6.jpg.jpeg", "../../assets/images/products/kurti7.jpg.jpeg", "../../assets/images/products/model-photo-1.jpg"], "is_featured": True, "is_trending": True},
-            {"sku": "AK02-MRN", "name": "Maroon Paisley Kurti — Desi Edit", "slug": "maroon-paisley-kurti-desi-edit", "price": 2599, "compare_at_price": None, "category_slug": "kurtis", "stock_quantity": 12, "description": "Rich burgundy maroon base with traditional paisley prints.", "image_url": "../../assets/images/products/product-kurti-2.jpg", "gallery": ["../../assets/images/products/product-kurti-2.jpg", "../../assets/images/products/kurti2.jpg.jpeg", "../../assets/images/products/kurti8.jpg.jpg", "../../assets/images/products/kurti9.jpg.jpg", "../../assets/images/products/model-photo-2.jpg"], "is_featured": True, "is_trending": True},
-            {"sku": "SK01-BLK", "name": "Black Printed Cami Kurti", "slug": "black-printed-cami-kurti", "price": 1499, "compare_at_price": None, "category_slug": "kurtis", "stock_quantity": 2, "description": "Sleek black cami-style kurti with ivory block prints.", "image_url": "../../assets/images/products/product-kurti-3.jpg", "gallery": ["../../assets/images/products/product-kurti-3.jpg", "../../assets/images/products/kurti3.jpg.jpeg", "../../assets/images/products/kurti10.jpg.jpg", "../../assets/images/products/model-photo-3.jpg", "../../assets/images/products/model-photo-4.jpg"], "is_featured": False, "is_trending": False},
-            {"sku": "SK02-BLK", "name": "Black Bell-Sleeve V-Neck Kurti", "slug": "black-bell-sleeve-v-neck-kurti", "price": 1699, "compare_at_price": 1999, "category_slug": "kurtis", "stock_quantity": 18, "description": "Classic black V-neck framed by flared bell sleeves.", "image_url": "../../assets/images/products/product-kurti-4.jpg", "gallery": ["../../assets/images/products/product-kurti-4.jpg", "../../assets/images/products/kurti4.jpg.jpeg", "../../assets/images/products/kurti5.jpg.jpeg", "../../assets/images/products/model-photo-5.jpg", "../../assets/images/products/model-photo-6.jpg"], "is_featured": False, "is_trending": True},
-            {"sku": "KS01-GLD", "name": "Aria Premium Long Kurti — Black Gold", "slug": "aria-premium-long-kurti-black-gold", "price": 2899, "compare_at_price": None, "category_slug": "sets", "stock_quantity": 8, "description": "Floor-length black kurta with hand-applied gold zari foil print.", "image_url": "../../assets/images/products/product-kurti-5.jpg", "gallery": ["../../assets/images/products/product-kurti-5.jpg", "../../assets/images/products/kurti5.jpg.jpeg", "../../assets/images/products/kurti7.jpg.jpeg", "../../assets/images/products/model-photo-7.jpg", "../../assets/images/products/model-photo-8.jpg"], "is_featured": True, "is_trending": True},
-            {"sku": "KS02-WINE", "name": "Rust Bell-Sleeve Printed Kurti — Wine", "slug": "rust-bell-sleeve-printed-kurti-wine", "price": 3299, "compare_at_price": 3799, "category_slug": "sets", "stock_quantity": 4, "description": "Wine maroon two-piece set featuring sleeve embroidery.", "image_url": "../../assets/images/products/product-kurti-1.jpg", "gallery": ["../../assets/images/products/product-kurti-1.jpg", "../../assets/images/products/kurti1.jpg.jpeg", "../../assets/images/products/kurti6.jpg.jpeg", "../../assets/images/products/model-photo-9.jpg", "../../assets/images/products/model-photo-10.jpg"], "is_featured": False, "is_trending": False},
-            {"sku": "CK01-MRN", "name": "Maroon Paisley Kurti — Blush Trim", "slug": "maroon-paisley-kurti-blush-trim", "price": 1399, "compare_at_price": None, "category_slug": "coords", "stock_quantity": 14, "description": "Short co-ord top with blush pink collar trimming.", "image_url": "../../assets/images/products/product-kurti-2.jpg", "gallery": ["../../assets/images/products/product-kurti-2.jpg", "../../assets/images/products/kurti2.jpg.jpeg", "../../assets/images/products/kurti8.jpg.jpg", "../../assets/images/products/model-photo-2.jpg"], "is_featured": False, "is_trending": False},
-            {"sku": "CK02-TEAL", "name": "Aria Premium Long Kurti — Teal Yoke", "slug": "aria-premium-long-kurti-teal-yoke", "price": 1899, "compare_at_price": None, "category_slug": "coords", "stock_quantity": 0, "description": "Teal yoke accent panel over structured maroon cotton.", "image_url": "../../assets/images/products/product-kurti-5.jpg", "gallery": ["../../assets/images/products/product-kurti-5.jpg", "../../assets/images/products/kurti5.jpg.jpeg", "../../assets/images/products/kurti10.jpg.jpg", "../../assets/images/products/model-photo-3.jpg"], "is_featured": False, "is_trending": False},
+            {
+                "sku": "NEER-01",
+                "name": "Neer",
+                "slug": "neer",
+                "price": 2499,
+                "compare_at_price": 2999,
+                "category_slug": "neer",
+                "stock_quantity": 15,
+                "description": "Handcrafted cotton kurta with authentic embroidery and rich artisanal tones.",
+                "image_url": "assets/images/products/neer-1.jpeg",
+                "gallery": [
+                    "assets/images/products/neer-1.jpeg",
+                    "assets/images/products/neer-2.jpeg",
+                    "assets/images/products/neer-3.jpeg",
+                    "assets/images/products/neer-4.jpeg"
+                ],
+                "is_featured": True,
+                "is_trending": True
+            },
+            {
+                "sku": "NUR-01",
+                "name": "Nur",
+                "slug": "nur",
+                "price": 2799,
+                "compare_at_price": 3299,
+                "category_slug": "noor",
+                "stock_quantity": 20,
+                "description": "Luminous festive kurta set with intricate gold embroidery accents.",
+                "image_url": "assets/images/products/nur-1.jpeg",
+                "gallery": [
+                    "assets/images/products/nur-1.jpeg",
+                    "assets/images/products/nur-2.jpeg",
+                    "assets/images/products/nur-3.jpeg",
+                    "assets/images/products/nur-4.jpeg"
+                ],
+                "is_featured": True,
+                "is_trending": True
+            },
+            {
+                "sku": "PRIT-01",
+                "name": "Prit",
+                "slug": "prit",
+                "price": 2299,
+                "compare_at_price": 2699,
+                "category_slug": "preet",
+                "stock_quantity": 12,
+                "description": "Charming silhouette kurta designed for daily comfort and warmth.",
+                "image_url": "assets/images/products/prit-1.jpeg",
+                "gallery": [
+                    "assets/images/products/prit-1.jpeg",
+                    "assets/images/products/prit-2.jpeg",
+                    "assets/images/products/prit-3.jpeg",
+                    "assets/images/products/prit-4.jpeg"
+                ],
+                "is_featured": True,
+                "is_trending": False
+            },
+            {
+                "sku": "REET-01",
+                "name": "Reet",
+                "slug": "reet",
+                "price": 3499,
+                "compare_at_price": 3999,
+                "category_slug": "reet",
+                "stock_quantity": 18,
+                "description": "Timeless traditional heritage kurta with rich detailing and neck embroidery.",
+                "image_url": "assets/images/products/reet-1.jpeg",
+                "gallery": [
+                    "assets/images/products/reet-1.jpeg",
+                    "assets/images/products/reet-2.jpeg",
+                    "assets/images/products/reet-3.jpeg",
+                    "assets/images/products/reet-4.jpeg"
+                ],
+                "is_featured": True,
+                "is_trending": True
+            },
+            {
+                "sku": "VANYA-01",
+                "name": "Vanya",
+                "slug": "vanya",
+                "price": 1999,
+                "compare_at_price": 2399,
+                "category_slug": "vanya",
+                "stock_quantity": 10,
+                "description": "Modern co-ord ensemble crafted for breathable contemporary luxury.",
+                "image_url": "assets/images/products/vanya-1.jpeg",
+                "gallery": [
+                    "assets/images/products/vanya-1.jpeg",
+                    "assets/images/products/vanya-2.jpeg",
+                    "assets/images/products/vanya-3.jpeg"
+                ],
+                "is_featured": True,
+                "is_trending": False
+            }
         ]
         for item in default_prods:
             cat_id = cats_by_slug.get(item["category_slug"])

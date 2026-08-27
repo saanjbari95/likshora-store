@@ -20,8 +20,9 @@
   <script>
     if (window.location.pathname.includes("/admin") && !window.location.pathname.includes("login")) {
       const session = localStorage.getItem("rv_admin_session");
-      if (!session || session === "null") {
-        window.location.replace("/admin/pages/login");
+      const token = localStorage.getItem("rv_access_token");
+      if (!session || session === "null" || !token || token === "null") {
+        window.location.replace("/admin/pages/login.html");
       }
     }
   </script>

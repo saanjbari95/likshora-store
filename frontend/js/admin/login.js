@@ -171,6 +171,10 @@
     document.querySelectorAll(".admin-logout-trigger").forEach(function (btn) {
       btn.addEventListener("click", function (e) {
         e.preventDefault();
+        const token = window.StorageUtils ? window.StorageUtils.readJSON("rv_access_token", null) : localStorage.getItem("rv_access_token");
+        if (token && window.APIClient) {
+          window.APIClient.post("/auth/logout", {}).catch(function() {});
+        }
         if (window.StorageUtils) {
           window.StorageUtils.writeJSON(ADMIN_SESSION_KEY, null);
           window.StorageUtils.writeJSON("rv_access_token", null);
