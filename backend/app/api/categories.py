@@ -17,6 +17,7 @@ def slugify(text: str) -> str:
 
 def serialize_category(category: Category) -> dict:
     """Serialize category model to JSON dict."""
+    active_prods = [p for p in getattr(category, "products", []) if p.is_active]
     return {
         "id": category.id,
         "name": category.name,
@@ -24,6 +25,7 @@ def serialize_category(category: Category) -> dict:
         "description": category.description,
         "image_url": category.image_url,
         "is_active": category.is_active,
+        "products_count": len(active_prods),
         "created_at": category.created_at.isoformat() if category.created_at else None,
         "updated_at": category.updated_at.isoformat() if category.updated_at else None,
     }

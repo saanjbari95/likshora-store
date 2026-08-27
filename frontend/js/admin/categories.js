@@ -6,12 +6,7 @@
 (function() {
   const CATEGORIES_KEY = "rv_categories";
 
-  const DEFAULT_CATEGORIES = [
-    { id: "cat_kurtis", name: "Printed Kurtis", slug: "kurtis", description: "Breathable cotton dailywear kurtis", status: "Active", productCount: 12, image: "../../assets/images/products/product-kurti-1.jpg" },
-    { id: "cat_sets", name: "Kurta Sets", slug: "sets", description: "Paired with matching dupattas and bottoms", status: "Active", productCount: 8, image: "../../assets/images/products/product-kurti-2.jpg" },
-    { id: "cat_coords", name: "Co-ord Sets", slug: "coords", description: "Contemporary short kurtis paired with flared trousers", status: "Active", productCount: 6, image: "../../assets/images/products/product-kurti-3.jpg" },
-    { id: "cat_festive", name: "Festive Edit", slug: "festive", description: "Rich maroons, zari gold highlights for celebrations", status: "Active", productCount: 10, image: "../../assets/images/products/product-kurti-5.jpg" }
-  ];
+  const DEFAULT_CATEGORIES = [];
 
   let categories = window.StorageUtils ? window.StorageUtils.readJSON(CATEGORIES_KEY, DEFAULT_CATEGORIES) : DEFAULT_CATEGORIES;
   let pendingDeleteId = null;

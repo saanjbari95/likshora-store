@@ -113,6 +113,9 @@
   function renderMarqueeProducts() {
     const marqueeTrack = document.getElementById("marqueeTrack");
     if (!marqueeTrack) return;
+    if (marqueeTrack.children.length > 0 && marqueeTrack.querySelector('img[src*="MODEL MARQUEE"]')) {
+      return;
+    }
     if (!liveProducts || liveProducts.length === 0) return;
 
     const productSlots = liveProducts.concat(liveProducts);
