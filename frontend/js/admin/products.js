@@ -152,7 +152,31 @@
       return src;
     }
 
+    async function loadCategoryOptions() {
+      const catSelect = document.getElementById("prodCategory");
+      if (!catSelect) return;
+      if (window.AdminAPI && window.AdminAPI.getCategories) {
+        try {
+          const res = await window.AdminAPI.getCategories();
+          if (res.success && res.data) {
+            const list = Array.isArray(res.data) ? res.data : (res.data.categories || []);
+            if (list.length > 0) {
+              const currentVal = catSelect.value;
+              catSelect.innerHTML = list.map(function(c) {
+                return `<option value="${c.slug}">${window.Formatters ? window.Formatters.escapeHTML(c.name) : c.name}</option>`;
+              }).join("");
+              if (currentVal) catSelect.value = currentVal;
+            }
+          }
+        } catch (e) {
+          console.warn("Could not load categories for product form:", e);
+        }
+      }
+    }
+
     async function populateFormFields() {
+      await loadCategoryOptions();
+
       if (editId) {
         if (window.AdminAPI && window.AdminAPI.getProductById) {
           try {
@@ -165,7 +189,7 @@
                 name: p.name,
                 price: p.selling_price !== undefined ? p.selling_price : p.price,
                 was: p.list_price !== undefined ? p.list_price : p.compare_at_price,
-                category: typeof p.category === 'object' ? (p.category ? p.category.slug : 'kurtis') : (p.category || 'kurtis'),
+                category: typeof p.category === 'object' ? (p.category ? p.category.slug : 'neer') : (p.category || 'neer'),
                 stock: p.stock_quantity !== undefined ? p.stock_quantity : (p.stock || 0),
                 status: p.is_active ? "Active" : "Draft",
                 description: p.description || "",
@@ -186,7 +210,8 @@
         if (existingProd) {
           document.getElementById("prodName").value = existingProd.name || "";
           document.getElementById("prodSKU").value = existingProd.sku || "";
-          document.getElementById("prodCategory").value = existingProd.category || "kurtis";
+          const catSelect = document.getElementById("prodCategory");
+          if (catSelect && existingProd.category) catSelect.value = existingProd.category;
           document.getElementById("prodStatus").value = existingProd.status || "Active";
           document.getElementById("prodPrice").value = existingProd.price || 0;
           document.getElementById("prodWasPrice").value = existingProd.was !== null && existingProd.was !== undefined ? existingProd.was : "";
@@ -214,7 +239,7 @@
 
       if (imageState.length === 0) {
         imageState = [
-          { id: "img_1", url: "../../assets/images/products/product-kurti-1.jpg", status: "pending", errorMsg: "" }
+          { id: "img_1", url: "", status: "pending", errorMsg: "" }
         ];
       }
     }
@@ -225,8 +250,8 @@
 
       const rawUrl = item.url ? item.url.trim() : "";
       if (!rawUrl) {
-        item.status = "error";
-        item.errorMsg = "Image URL cannot be empty.";
+        item.status = "pending";
+        item.errorMsg = "";
         updateCardUI(index);
         return;
       }
