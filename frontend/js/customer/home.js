@@ -7,8 +7,46 @@
   let liveProducts = [];
   let cart = window.StorageUtils ? window.StorageUtils.readJSON("rv_cart", []) : [];
   let checkoutContext = null;
-  let currentUser = window.StorageUtils.readJSON(window.RV_CONFIG.STORAGE_KEYS.USER, null);
+  let currentUser = window.StorageUtils ? window.StorageUtils.readJSON(window.RV_CONFIG.STORAGE_KEYS.USER, null) : null;
   let activeCategory = "all";
+  const cardQuantities = {};
+
+  function getWishlist() {
+    if (!window.StorageUtils) return [];
+    const stored = window.StorageUtils.readJSON("rv_wishlist", []);
+    if (Array.isArray(stored)) return stored;
+    if (stored && typeof stored === "object") {
+      return Object.keys(stored).filter(function(k) { return stored[k]; });
+    }
+    return [];
+  }
+
+  function isWishlisted(id) {
+    const wl = getWishlist();
+    const strId = String(id).trim();
+    return wl.some(function(item) { return String(item).trim() === strId; });
+  }
+
+  function toggleWishlist(id) {
+    const product = (liveProducts && liveProducts.find(function(p) { return String(p.id).trim() === String(id).trim(); })) ||
+      (window.StorageUtils ? (window.StorageUtils.readJSON("rv_products", []) || []).find(function(p) { return String(p.id).trim() === String(id).trim(); }) : null);
+    if (!product) return;
+
+    let wl = getWishlist();
+    const strId = String(id).trim();
+    if (wl.some(function(item) { return String(item).trim() === strId; })) {
+      wl = wl.filter(function(item) { return String(item).trim() !== strId; });
+      if (window.Toast) window.Toast.show("Removed from wishlist");
+    } else {
+      wl.push(strId);
+      if (window.Toast) window.Toast.show("Saved to wishlist");
+    }
+    if (window.StorageUtils) {
+      window.StorageUtils.writeJSON("rv_wishlist", wl);
+    }
+    renderProducts();
+    renderBestCollection();
+  }
 
   async function fetchProductsFromAPI() {
     if (window.ProductAPI && window.ProductAPI.getProducts) {
@@ -35,32 +73,38 @@
     if (!cardQuantities[pId]) cardQuantities[pId] = 1;
 
     const sellingPrice = p.selling_price !== undefined ? p.selling_price : p.price;
-    const listPrice = p.list_price !== undefined ? p.list_price : p.was;
+    const listPrice = p.list_price !== undefined ? p.list_price : (p.was !== undefined ? p.was : p.compare_at_price);
 
-    const priceHTML = listPrice && listPrice > sellingPrice
+    const priceHTML = (listPrice && listPrice > sellingPrice)
       ? '<span class="was">' + window.Formatters.formatINR(listPrice) + '</span>' + window.Formatters.formatINR(sellingPrice)
       : window.Formatters.formatINR(sellingPrice);
 
-    let rawImg = p.image_url || p.image || (p.images && p.images.length > 0 ? (typeof p.images[0] === 'string' ? p.images[0] : p.images[0].image_url || p.images[0].url) : "");
-    let imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawImg, true) : rawImg;
+    let rawImg = p.image_url || p.image || (p.images && p.images.length > 0 ? (typeof p.images[0] === 'string' ? p.images[0] : (p.images[0].image_url || p.images[0].url)) : "");
+    let imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawImg, false) : rawImg;
+
+    const fallbackImgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/products/product-kurti-1.jpg", false) : "assets/images/products/product-kurti-1.jpg";
 
     const mediaHTML = imgPath
-      ? '<img src="' + imgPath + '" alt="' + window.Formatters.escapeHTML(p.name) + '">'
-      : '<div class="media-slot" data-placeholder="Product Image"></div>';
+      ? '<img src="' + imgPath + '" alt="' + window.Formatters.escapeHTML(p.name) + '" onerror="this.onerror=null; this.src=\'' + fallbackImgPath + '\';">'
+      : '<div class="media-slot" data-placeholder="Add product image"></div>';
 
+    const wishlisted = isWishlisted(pId);
     const stockQty = p.stock_quantity !== undefined ? p.stock_quantity : (p.stock !== undefined ? p.stock : 0);
     const isOutOfStock = stockQty <= 0;
 
     return `
       <article class="product-card" data-id="${pId}">
         <div class="product-media" onclick="window.location.href='pages/customer/product-details.html?id=${pId}'" style="cursor:pointer; position:relative;">
+          <button type="button" class="wishlist-btn ${wishlisted ? 'active' : ''}" data-wishlist="${pId}" aria-label="Toggle Wishlist">
+            <svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-10-9.2C.4 8.1 2 4.5 5.6 4c2.1-.3 4 .8 6.4 3.5C14.4 4.8 16.3 3.7 18.4 4c3.6.5 5.2 4.1 3.6 7.8C19.5 16.4 12 21 12 21z"></path></svg>
+          </button>
           ${mediaHTML}
           ${isOutOfStock ? '<span style="position:absolute; top:.6em; left:.6em; background:rgba(0,0,0,.75); color:#fff; font-size:.68rem; font-weight:600; padding:.2em .6em; border-radius:3px; text-transform:uppercase;">Out of Stock</span>' : ''}
         </div>
         <h3 class="product-name" onclick="window.location.href='pages/customer/product-details.html?id=${pId}'" style="cursor:pointer;">${window.Formatters.escapeHTML(p.name)}</h3>
         <p class="product-price">${priceHTML}</p>
         <div class="product-rating">
-          <span>★</span> <span>${p.rating !== undefined && p.rating !== null ? p.rating : "4.8"}</span>
+          <span>★</span> <span>${p.rating !== undefined && p.rating !== null ? p.rating : "4.8"}</span> <span style="color:var(--ink-soft); font-weight:normal;">(${p.reviews || "24"})</span>
         </div>
 
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:.5em; margin-top:.8em;">
@@ -214,26 +258,32 @@
       itemsWrap.innerHTML = '<p class="drawer-empty" id="drawerEmpty">Your bag is empty — the edit is waiting.</p>';
     } else {
       itemsWrap.innerHTML = cart.map(function(item) {
-        let imgPath = item.image;
-        if (imgPath && !imgPath.startsWith("http") && !imgPath.startsWith("../")) {
-          imgPath = "../../" + imgPath;
-        }
+        let rawImg = item.image || (item.images && item.images.length > 0 ? (typeof item.images[0] === 'string' ? item.images[0] : item.images[0].url) : "");
+        let imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawImg, false) : rawImg;
+        let itemTotal = item.price * (item.qty || 1);
 
         return `
-          <div class="drawer-item" data-id="${item.id}">
+          <div class="drawer-item" data-id="${item.id}" data-size="${item.size || 'M'}">
             <div class="media-slot" data-placeholder="Product">${imgPath ? '<img src="' + imgPath + '" alt="' + window.Formatters.escapeHTML(item.name) + '">' : ''}</div>
-            <div>
-              <p class="drawer-item-name">${window.Formatters.escapeHTML(item.name)}</p>
-              <p class="drawer-item-price">${window.Formatters.formatINR(item.price)}</p>
+            <div class="drawer-item-info" style="display:flex; flex-direction:column; gap:.2em;">
+              <p class="drawer-item-name" style="font-family:var(--font-display); font-size:.92rem; margin:0;">${window.Formatters.escapeHTML(item.name)}</p>
+              ${item.size ? `<p class="drawer-item-size" style="font-size:.78rem; color:var(--ink-soft); margin:0;">Size: <strong>${item.size}</strong></p>` : ''}
+              <p class="drawer-item-price" style="font-size:.8rem; color:var(--ink-soft); margin:0;">Price: ${window.Formatters.formatINR(item.price)}</p>
+              <div class="drawer-item-qty" style="display:flex; align-items:center; gap:.4em; margin-top:.3em;">
+                <button type="button" class="qty-btn" data-qty-down="${item.id}" data-size="${item.size || 'M'}">-</button>
+                <span style="font-size:.82rem; font-weight:500;">Qty: ${item.qty || 1}</span>
+                <button type="button" class="qty-btn" data-qty-up="${item.id}" data-size="${item.size || 'M'}">+</button>
+              </div>
+              <p class="drawer-item-total" style="font-size:.82rem; font-weight:600; color:var(--ink); margin-top:.2em;">Total: ${window.Formatters.formatINR(itemTotal)}</p>
             </div>
-            <button class="drawer-item-remove" data-remove="${item.id}">Remove</button>
+            <button class="drawer-item-remove" data-remove="${item.id}" data-size="${item.size || 'M'}">Remove</button>
           </div>
         `;
       }).join("");
     }
 
-    const total = cart.reduce(function(sum, item) { return sum + item.price * item.qty; }, 0);
-    const count = cart.reduce(function(sum, item) { return sum + item.qty; }, 0);
+    const total = cart.reduce(function(sum, item) { return sum + item.price * (item.qty || 1); }, 0);
+    const count = cart.reduce(function(sum, item) { return sum + (item.qty || 1); }, 0);
 
     totalEl.textContent = window.Formatters.formatINR(total);
     if (window.NavbarComponent) {
@@ -340,7 +390,7 @@
       return;
     }
 
-    const matches = PRODUCTS.filter(function(p) { return p.name.toLowerCase().includes(q); });
+    const matches = liveProducts.filter(function(p) { return p.name.toLowerCase().includes(q); });
     if (matches.length === 0) {
       resultsWrap.innerHTML = '<p class="search-no-results">No results found for “' + window.Formatters.escapeHTML(q) + '”.</p>';
       resultsWrap.classList.add("open");
@@ -352,13 +402,11 @@
         ? '<span class="was">' + window.Formatters.formatINR(p.was) + '</span>' + window.Formatters.formatINR(p.price)
         : window.Formatters.formatINR(p.price);
 
-      let imgPath = p.image;
-      if (imgPath && !imgPath.startsWith("http") && !imgPath.startsWith("../")) {
-        imgPath = "../../" + imgPath;
-      }
+      let rawImg = p.image_url || p.image || (p.images && p.images.length > 0 ? (typeof p.images[0] === 'string' ? p.images[0] : p.images[0].url) : "");
+      let imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawImg, false) : rawImg;
 
       return `
-        <a href="product-details.html?id=${p.id}" class="search-result-item" style="text-decoration:none;">
+        <a href="pages/customer/product-details.html?id=${p.id}" class="search-result-item" style="text-decoration:none;">
           <span class="search-result-thumb">${imgPath ? '<img src="' + imgPath + '">' : ''}</span>
           <span class="search-result-name">${window.Formatters.escapeHTML(p.name)}</span>
           <span class="search-result-price">${priceHTML}</span>
@@ -442,8 +490,6 @@
       }
     }
 
-
-
     // 6. Section Titles (Categories, Best Collection, New Arrivals)
     const catEyebrowEl = document.getElementById("categoriesEyebrow");
     const catTitleEl = document.getElementById("categoriesTitle");
@@ -523,7 +569,6 @@
     if (window.NavbarComponent) window.NavbarComponent.init();
     if (window.FooterComponent) window.FooterComponent.init();
     syncWebsiteContent();
-    renderCategories();
     renderCart();
     initHeroSlider();
     initCarouselNav();
@@ -538,15 +583,6 @@
       window.NavbarComponent.updateUserAvatar(currentUser);
     }
 
-    // Category Filter tab events
-    document.querySelectorAll(".tab-btn").forEach(function(btn) {
-      btn.addEventListener("click", function() {
-        activeCategory = btn.dataset.filter || "all";
-        updateActiveFilterButtons();
-        renderProducts();
-      });
-    });
-
     // Helper for product grid action clicks
     function setupGridClickListener(gridId) {
       const gridEl = document.getElementById(gridId);
@@ -556,6 +592,7 @@
         const down = e.target.closest("[data-qty-card-down]");
         const addBtn = e.target.closest("[data-add]");
         const buyBtn = e.target.closest("[data-buy]");
+        const wishBtn = e.target.closest("[data-wishlist]");
 
         if (up) {
           e.stopPropagation();
@@ -584,13 +621,26 @@
           e.stopPropagation();
           buyNow(buyBtn.dataset.buy);
         }
+
+        if (wishBtn) {
+          e.stopPropagation();
+          toggleWishlist(wishBtn.dataset.wishlist);
+        }
       });
     }
 
     setupGridClickListener("productGrid");
     setupGridClickListener("bestCollectionGrid");
 
-    // Cart Drawer & Checkout triggers (if present)
+    document.addEventListener("click", function(e) {
+      const wishBtn = e.target.closest("[data-wishlist]");
+      if (wishBtn) {
+        e.stopPropagation();
+        toggleWishlist(wishBtn.dataset.wishlist);
+      }
+    });
+
+    // Cart Drawer & Checkout triggers
     const cartClose = document.getElementById("cartClose");
     if (cartClose) cartClose.addEventListener("click", closeDrawer);
     const drawerOverlay = document.getElementById("drawerOverlay");
@@ -612,24 +662,27 @@
 
         if (up) {
           const id = up.dataset.qtyUp;
-          const item = localCart.find(function(i) { return i.id === id; });
-          if (item) { item.qty += 1; }
+          const size = up.dataset.size || 'M';
+          const item = localCart.find(function(i) { return i.id === id && (i.size || 'M') === size; });
+          if (item) { item.qty = (item.qty || 1) + 1; }
         }
 
         if (down) {
           const id = down.dataset.qtyDown;
-          const item = localCart.find(function(i) { return i.id === id; });
+          const size = down.dataset.size || 'M';
+          const item = localCart.find(function(i) { return i.id === id && (i.size || 'M') === size; });
           if (item) {
-            item.qty -= 1;
+            item.qty = (item.qty || 1) - 1;
             if (item.qty <= 0) {
-              localCart = localCart.filter(function(i) { return i.id !== id; });
+              localCart = localCart.filter(function(i) { return !(i.id === id && (i.size || 'M') === size); });
             }
           }
         }
 
         if (remove) {
           const id = remove.dataset.remove;
-          localCart = localCart.filter(function(i) { return i.id !== id; });
+          const size = remove.dataset.size || 'M';
+          localCart = localCart.filter(function(i) { return !(i.id === id && (i.size || 'M') === size); });
         }
 
         cart = localCart;
@@ -675,23 +728,45 @@
     }
 
     // Modal triggers
-    document.getElementById("navAboutBtn").addEventListener("click", function() { window.Modal.open("aboutOverlay"); });
+    const navAboutBtn = document.getElementById("navAboutBtn");
+    if (navAboutBtn) navAboutBtn.addEventListener("click", function() { window.Modal.open("aboutOverlay"); });
     const navAboutBtnFooter = document.getElementById("navAboutBtnFooter");
     if (navAboutBtnFooter) navAboutBtnFooter.addEventListener("click", function() { window.Modal.open("aboutOverlay"); });
-    document.getElementById("aboutClose").addEventListener("click", function() { window.Modal.close("aboutOverlay"); });
+    const aboutClose = document.getElementById("aboutClose");
+    if (aboutClose) aboutClose.addEventListener("click", function() { window.Modal.close("aboutOverlay"); });
+
+    // Category Card click interaction — Redirect to Products page filtered by category
+    const categoryGrid = document.getElementById("categoryGrid");
+    if (categoryGrid) {
+      categoryGrid.addEventListener("click", function(e) {
+        const card = e.target.closest("[data-category]");
+        if (card) {
+          const catId = card.dataset.category || card.getAttribute("data-category");
+          if (catId) {
+            window.location.href = "pages/customer/products.html?category=" + encodeURIComponent(catId);
+          }
+        }
+      });
+    }
 
     // Account modal triggers
-    document.getElementById("accountToggle").addEventListener("click", function() { window.Modal.open("accountOverlay"); });
-    document.getElementById("accountClose").addEventListener("click", function() { window.Modal.close("accountOverlay"); });
+    const accountToggle = document.getElementById("accountToggle");
+    if (accountToggle) accountToggle.addEventListener("click", function() { window.Modal.open("accountOverlay"); });
+    const accountClose = document.getElementById("accountClose");
+    if (accountClose) accountClose.addEventListener("click", function() { window.Modal.close("accountOverlay"); });
 
     // Auth gate triggers
-    document.getElementById("authGateClose").addEventListener("click", function() { window.Modal.close("authGateOverlay"); });
-    document.getElementById("authGateContinueGuest").addEventListener("click", function() {
-      window.Modal.close("authGateOverlay");
-      if (checkoutContext) {
-        updateModalTotal();
-        window.Modal.open("checkoutOverlay");
-      }
-    });
+    const authGateClose = document.getElementById("authGateClose");
+    if (authGateClose) authGateClose.addEventListener("click", function() { window.Modal.close("authGateOverlay"); });
+    const authGateContinueGuest = document.getElementById("authGateContinueGuest");
+    if (authGateContinueGuest) {
+      authGateContinueGuest.addEventListener("click", function() {
+        window.Modal.close("authGateOverlay");
+        if (checkoutContext) {
+          updateModalTotal();
+          window.Modal.open("checkoutOverlay");
+        }
+      });
+    }
   });
 })();
