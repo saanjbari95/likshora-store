@@ -157,28 +157,6 @@
     grid.innerHTML = displayList.map(createProductCardHTML).join("");
   }
 
-  function renderMarqueeProducts() {
-    const marqueeTrack = document.getElementById("marqueeTrack");
-    if (!marqueeTrack) return;
-    if (marqueeTrack.children.length > 0 && (marqueeTrack.querySelector('img[src*="infinite"]') || marqueeTrack.querySelector('img[src*="MODEL MARQUEE"]'))) {
-      return;
-    }
-    if (!liveProducts || liveProducts.length === 0) return;
-
-    const productSlots = liveProducts.concat(liveProducts);
-    marqueeTrack.innerHTML = productSlots.map(function(p) {
-      let rawImg = p.image_url || p.image || (p.images && p.images.length > 0 ? (typeof p.images[0] === 'string' ? p.images[0] : p.images[0].image_url || p.images[0].url) : "");
-      let imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawImg, false) : rawImg;
-      const fallbackSrc = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/products/model-photo-1.jpg", false) : "assets/images/products/model-photo-1.jpg";
-
-      return `
-        <div class="marquee-slot" onclick="window.location.href='pages/customer/product-details.html?id=${p.id}'" style="cursor:pointer;" title="${window.Formatters ? window.Formatters.escapeHTML(p.name) : p.name}">
-          <img src="${imgPath || fallbackSrc}" alt="${window.Formatters ? window.Formatters.escapeHTML(p.name) : p.name}" onerror="this.onerror=null; this.src='${fallbackSrc}';">
-        </div>
-      `;
-    }).join("");
-  }
-
   function addToCart(id) {
     const product = (liveProducts && liveProducts.find(function(p) { return String(p.id).trim() === String(id).trim(); })) ||
       (window.StorageUtils ? (window.StorageUtils.readJSON("rv_products", []) || []).find(function(p) { return String(p.id).trim() === String(id).trim(); }) : null);
@@ -354,10 +332,8 @@
         heroSub.textContent = slideSub;
       }
       if (heroCta) {
-        const slideCtaText = currentSlide ? (currentSlide.ctaText || currentSlide.cta_text || fallbackCtaText) : fallbackCtaText;
-        const slideCtaLink = currentSlide ? (currentSlide.ctaLink || currentSlide.cta_link || "#shop") : "#shop";
-        heroCta.textContent = slideCtaText;
-        heroCta.setAttribute("href", slideCtaLink);
+        heroCta.textContent = "Shop the edit";
+        heroCta.setAttribute("href", "#shop");
       }
     }
 
@@ -506,24 +482,6 @@
     if (newEyebrowEl && siteContent.newArrivalsEyebrow) newEyebrowEl.textContent = siteContent.newArrivalsEyebrow;
     if (newTitleEl && siteContent.newArrivalsTitle) newTitleEl.textContent = siteContent.newArrivalsTitle;
 
-    // 7. Rotating Models Section (Marquee visual infinite loop track)
-    if (siteContent.rotatingModels && Array.isArray(siteContent.rotatingModels) && siteContent.rotatingModels.length > 0) {
-      const marqueeTrack = document.getElementById("marqueeTrack");
-      if (marqueeTrack) {
-        const slots = siteContent.rotatingModels.concat(siteContent.rotatingModels);
-        marqueeTrack.innerHTML = slots.map(function(mod, idx) {
-          let src = mod.image || mod.image_url;
-          src = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(src, false) : src;
-          const fallbackSrc = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/infinite/loop-1.jpg", false) : "assets/images/infinite/loop-1.jpg";
-          return `
-            <div class="marquee-slot">
-              <img src="${src}" alt="${window.Formatters ? window.Formatters.escapeHTML(mod.name || '') : (mod.name || '')}" onerror="this.onerror=null; this.src='${fallbackSrc}';">
-            </div>
-          `;
-        }).join("");
-      }
-    }
-
     // 8. Footer Bio & Copyright
     const footerBio = document.querySelector(".footer-brand p");
     if (footerBio && siteContent.footerBrandBio) {
@@ -576,7 +534,6 @@
     fetchProductsFromAPI().then(function() {
       renderProducts();
       renderBestCollection();
-      renderMarqueeProducts();
     });
 
     if (window.NavbarComponent) {
