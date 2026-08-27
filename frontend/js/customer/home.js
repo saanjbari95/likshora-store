@@ -59,6 +59,9 @@
         </div>
         <h3 class="product-name" onclick="window.location.href='pages/customer/product-details.html?id=${pId}'" style="cursor:pointer;">${window.Formatters.escapeHTML(p.name)}</h3>
         <p class="product-price">${priceHTML}</p>
+        <div class="product-rating">
+          <span>★</span> <span>${p.rating !== undefined && p.rating !== null ? p.rating : "4.8"}</span>
+        </div>
 
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:.5em; margin-top:.8em;">
           <button type="button" class="btn btn-outline product-btn" data-add="${pId}" ${isOutOfStock ? 'disabled style="opacity:.5; cursor:not-allowed;"' : ''} style="padding:.5em .3em; font-size:.76rem;">${isOutOfStock ? 'Out of Stock' : 'Add to Bag'}</button>

@@ -85,7 +85,7 @@
     }
 
     // Ratings
-    if (ratingStars) ratingStars.textContent = "★".repeat(Math.floor(currentProduct.rating || 5));
+    if (ratingStars) ratingStars.textContent = "★".repeat(Math.floor(currentProduct.rating || 5)) + " " + (currentProduct.rating || "4.8");
     if (ratingCount) ratingCount.textContent = `(${currentProduct.reviews || 24} customer reviews)`;
 
     // Real Stock Availability check

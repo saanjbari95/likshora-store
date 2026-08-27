@@ -41,6 +41,7 @@ def serialize_product(product: Product, include_details: bool = True) -> dict:
         "is_active": product.is_active,
         "is_featured": product.is_featured,
         "is_trending": product.is_trending,
+        "rating": float(product.rating) if getattr(product, "rating", None) is not None else 4.8,
         "primary_image_url": primary_image,
         "image": primary_image,
         "category": product.category.slug if product.category else None,
@@ -87,14 +88,15 @@ def seed_catalog_if_empty():
         cat_map = {c.slug: c.id for c in Category.query.all()}
         products_data = [
             {
-                "name": "Neer",
+                "name": "NEER",
                 "slug": "neer",
                 "sku": "NEER-01",
-                "price": 2499.00,
-                "compare_at_price": 2999.00,
+                "price": 799.00,
+                "compare_at_price": 999.00,
+                "rating": 4.8,
                 "stock_quantity": 50,
                 "category_id": cat_map.get("neer"),
-                "description": "Elegant handcrafted cotton kurta cut for effortless daily grace.",
+                "description": "Comfortable pure cotton printed kurti with a sleeveless design, perfect for easy and stylish daily wear.",
                 "tagline": "Dailywear Kurta",
                 "tags": "Cotton, Kurta, Dailywear",
                 "is_active": True,
@@ -108,14 +110,15 @@ def seed_catalog_if_empty():
                 ],
             },
             {
-                "name": "Nur",
+                "name": "NUR",
                 "slug": "nur",
                 "sku": "NUR-01",
-                "price": 2799.00,
-                "compare_at_price": 3299.00,
+                "price": 699.00,
+                "compare_at_price": 899.00,
+                "rating": 4.7,
                 "stock_quantity": 50,
                 "category_id": cat_map.get("noor"),
-                "description": "Luminous, festive edit featuring intricate artisanal details.",
+                "description": "Pure cotton all-white kurti with a premium, minimal design, crafted for effortless elegance and everyday comfort.",
                 "tagline": "Festive Kurta Edit",
                 "tags": "Festive, Artisanal, Kurta",
                 "is_active": True,
@@ -129,14 +132,15 @@ def seed_catalog_if_empty():
                 ],
             },
             {
-                "name": "Prit",
-                "slug": "prit",
+                "name": "PRTI",
+                "slug": "prti",
                 "sku": "PRIT-01",
-                "price": 2299.00,
-                "compare_at_price": 2699.00,
+                "price": 899.00,
+                "compare_at_price": 1999.00,
+                "rating": 4.9,
                 "stock_quantity": 50,
                 "category_id": cat_map.get("preet"),
-                "description": "Charming silhouette set designed for soft comfort and warmth.",
+                "description": "Soft white cotton kurti with delicate small prints and stylish side corset adjustment for a flattering, comfortable fit.",
                 "tagline": "Charming Kurta Set",
                 "tags": "Comfort, Kurta Set, Casual",
                 "is_active": True,
@@ -150,14 +154,15 @@ def seed_catalog_if_empty():
                 ],
             },
             {
-                "name": "Reet",
+                "name": "REET",
                 "slug": "reet",
                 "sku": "REET-01",
-                "price": 2999.00,
-                "compare_at_price": 3499.00,
+                "price": 899.00,
+                "compare_at_price": 1999.00,
+                "rating": 4.9,
                 "stock_quantity": 50,
                 "category_id": cat_map.get("reet"),
-                "description": "Timeless traditional heritage kurta with authentic embroidery.",
+                "description": "Printed soft cotton kurti with a comfortable sleeveless design, perfect for effortless everyday elegance.",
                 "tagline": "Heritage Kurta Collection",
                 "tags": "Heritage, Embroidery, Traditional",
                 "is_active": True,
@@ -171,14 +176,15 @@ def seed_catalog_if_empty():
                 ],
             },
             {
-                "name": "Vanya",
+                "name": "VANYA",
                 "slug": "vanya",
                 "sku": "VANYA-01",
-                "price": 3199.00,
-                "compare_at_price": 3799.00,
+                "price": 799.00,
+                "compare_at_price": 999.00,
+                "rating": 4.8,
                 "stock_quantity": 50,
                 "category_id": cat_map.get("vanya"),
-                "description": "Modern co-ord ensemble crafted for breathable contemporary luxury.",
+                "description": "Pure cotton printed kurti with long sleeves, designed for a soft, comfortable fit and effortless everyday style.",
                 "tagline": "Co-ord Ensemble",
                 "tags": "Co-ord, Modern, Luxury",
                 "is_active": True,
@@ -571,6 +577,15 @@ def update_product(product_id):
 
     if "is_trending" in data:
         product.is_trending = bool(data["is_trending"])
+
+    if "rating" in data and data["rating"] is not None:
+        try:
+            rating_val = float(data["rating"])
+            if rating_val < 1.0 or rating_val > 5.0:
+                raise ValueError()
+            product.rating = rating_val
+        except (ValueError, TypeError):
+            raise APIException("rating must be a number between 1 and 5", status_code=400, code="INVALID_RATING")
 
     # Update images if passed
     images_list = data.get("images")

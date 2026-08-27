@@ -112,6 +112,7 @@
                 stock: p.stock_quantity !== undefined ? p.stock_quantity : (p.stock || 0),
                 status: p.is_active ? (p.stock_quantity === 0 ? "Out of Stock" : "Active") : "Draft",
                 description: p.description || "",
+                rating: p.rating || 4.8,
                 tagline: p.tagline || "",
                 tags: p.tags || "",
                 image: p.primary_image_url || p.image || (p.images && p.images.length > 0 ? (typeof p.images[0] === 'string' ? p.images[0] : p.images[0].image_url) : ""),
