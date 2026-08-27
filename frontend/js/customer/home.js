@@ -4,137 +4,134 @@
    ========================================================= */
 
 (function() {
-  // Use storage or default catalog fallback
-  const PRODUCTS = window.StorageUtils.readJSON(
-    window.RV_CONFIG.STORAGE_KEYS.PRODUCTS,
-    window.RV_CONFIG.DEFAULT_PRODUCTS
-  );
-
+  let liveProducts = [];
   let cart = window.StorageUtils ? window.StorageUtils.readJSON("rv_cart", []) : [];
   let checkoutContext = null;
   let currentUser = window.StorageUtils.readJSON(window.RV_CONFIG.STORAGE_KEYS.USER, null);
   let activeCategory = "all";
 
-  // Categories metadata
-  const CATEGORIES = [];
-
-  async function renderCategories() {
-    const grid = document.getElementById("categoryGrid");
-    if (!grid) return;
-
-    let catList = CATEGORIES;
-    if (window.ProductAPI && window.ProductAPI.getCategories) {
+  async function fetchProductsFromAPI() {
+    if (window.ProductAPI && window.ProductAPI.getProducts) {
       try {
-        const res = await window.ProductAPI.getCategories();
-        if (res.success && res.data && Array.isArray(res.data)) {
-          catList = res.data.map(function(c) {
-            return {
-              id: c.slug || c.id,
-              name: c.name,
-              count: c.description || "Explore Collection",
-              image: c.image_url || c.image || "../../assets/images/products/product-kurti-1.jpg"
-            };
-          });
+        const res = await window.ProductAPI.getProducts({ per_page: 100 });
+        if (res.success && res.data) {
+          const list = Array.isArray(res.data.products) ? res.data.products : (Array.isArray(res.data) ? res.data : []);
+          if (list.length > 0) {
+            liveProducts = list;
+            return liveProducts;
+          }
         }
       } catch (e) {
-        console.warn("Could not fetch categories from API, using fallback:", e);
+        console.warn("[home.js] Could not fetch products from API:", e);
       }
     }
-
-    grid.innerHTML = catList.map(function(cat) {
-      const imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(cat.image, false) : cat.image;
-      const fallbackSrc = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/products/product-kurti-1.jpg", false) : "assets/images/products/product-kurti-1.jpg";
-      return `
-        <a href="pages/customer/products.html?category=${cat.id}" class="category-card" data-category="${cat.id}">
-          <img src="${imgPath}" alt="${window.Formatters ? window.Formatters.escapeHTML(cat.name) : cat.name}" onerror="this.onerror=null; this.src='${fallbackSrc}';">
-          <div class="category-overlay">
-            <h3 class="category-title">${window.Formatters ? window.Formatters.escapeHTML(cat.name) : cat.name}</h3>
-            <p class="category-count">${window.Formatters ? window.Formatters.escapeHTML(cat.count) : cat.count}</p>
-          </div>
-        </a>
-      `;
-    }).join("");
-
-    grid.addEventListener("click", function(e) {
-      const card = e.target.closest("[data-category]");
-      if (card) {
-        const catId = card.dataset.category || card.getAttribute("data-category");
-        if (catId) {
-          window.location.href = `pages/customer/products.html?category=${encodeURIComponent(catId)}`;
-        }
-      }
-    });
+    const fallbackProducts = window.StorageUtils ? window.StorageUtils.readJSON(window.RV_CONFIG.STORAGE_KEYS.PRODUCTS, []) : [];
+    liveProducts = Array.isArray(fallbackProducts) ? fallbackProducts : [];
+    return liveProducts;
   }
 
-  function updateActiveFilterButtons() {
-    document.querySelectorAll(".tab-btn").forEach(function(btn) {
-      btn.classList.toggle("active", btn.dataset.filter === activeCategory);
-    });
-  }
+  function createProductCardHTML(p) {
+    const pId = p.id;
+    if (!cardQuantities[pId]) cardQuantities[pId] = 1;
 
-  const cardQuantities = {};
+    const sellingPrice = p.selling_price !== undefined ? p.selling_price : p.price;
+    const listPrice = p.list_price !== undefined ? p.list_price : p.was;
+
+    const priceHTML = listPrice && listPrice > sellingPrice
+      ? '<span class="was">' + window.Formatters.formatINR(listPrice) + '</span>' + window.Formatters.formatINR(sellingPrice)
+      : window.Formatters.formatINR(sellingPrice);
+
+    let rawImg = p.image_url || p.image || (p.images && p.images.length > 0 ? (typeof p.images[0] === 'string' ? p.images[0] : p.images[0].image_url || p.images[0].url) : "");
+    let imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawImg, true) : rawImg;
+
+    const mediaHTML = imgPath
+      ? '<img src="' + imgPath + '" alt="' + window.Formatters.escapeHTML(p.name) + '">'
+      : '<div class="media-slot" data-placeholder="Product Image"></div>';
+
+    const stockQty = p.stock_quantity !== undefined ? p.stock_quantity : (p.stock !== undefined ? p.stock : 0);
+    const isOutOfStock = stockQty <= 0;
+
+    return `
+      <article class="product-card" data-id="${pId}">
+        <div class="product-media" onclick="window.location.href='pages/customer/product-details.html?id=${pId}'" style="cursor:pointer; position:relative;">
+          ${mediaHTML}
+          ${isOutOfStock ? '<span style="position:absolute; top:.6em; left:.6em; background:rgba(0,0,0,.75); color:#fff; font-size:.68rem; font-weight:600; padding:.2em .6em; border-radius:3px; text-transform:uppercase;">Out of Stock</span>' : ''}
+        </div>
+        <h3 class="product-name" onclick="window.location.href='pages/customer/product-details.html?id=${pId}'" style="cursor:pointer;">${window.Formatters.escapeHTML(p.name)}</h3>
+        <p class="product-price">${priceHTML}</p>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:.5em; margin-top:.8em;">
+          <button type="button" class="btn btn-outline product-btn" data-add="${pId}" ${isOutOfStock ? 'disabled style="opacity:.5; cursor:not-allowed;"' : ''} style="padding:.5em .3em; font-size:.76rem;">${isOutOfStock ? 'Out of Stock' : 'Add to Bag'}</button>
+          <button type="button" class="btn btn-primary product-btn" data-buy="${pId}" ${isOutOfStock ? 'disabled style="opacity:.5; cursor:not-allowed;"' : ''} style="padding:.5em .3em; font-size:.76rem;">Buy Now</button>
+        </div>
+      </article>
+    `;
+  }
 
   async function renderProducts() {
     const grid = document.getElementById("productGrid");
     if (!grid) return;
 
-    let productList = PRODUCTS;
-    if (window.ProductAPI && window.ProductAPI.getProducts) {
-      try {
-        const res = await window.ProductAPI.getProducts({ category: activeCategory });
-        if (res.success && res.data && Array.isArray(res.data.products)) {
-          productList = res.data.products;
-        }
-      } catch (e) {
-        console.warn("Could not fetch products from API, using fallback:", e);
-      }
+    if (!liveProducts || liveProducts.length === 0) {
+      await fetchProductsFromAPI();
     }
 
     const filtered = activeCategory === "all"
-      ? productList
-      : productList.filter(function(p) { return p.category === activeCategory || (p.category_rel && p.category_rel.slug === activeCategory); });
+      ? liveProducts
+      : liveProducts.filter(function(p) { return p.category === activeCategory || (p.category_rel && p.category_rel.slug === activeCategory); });
 
-    grid.innerHTML = filtered.map(function(p) {
-      const pId = p.id;
-      if (!cardQuantities[pId]) cardQuantities[pId] = 1;
+    if (filtered.length === 0) {
+      grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 3em 1em; color: var(--text-soft); font-family: var(--font-body);"><p style="font-size: 1.1rem;">No products available in this category.</p></div>';
+      return;
+    }
 
-      const sellingPrice = p.selling_price !== undefined ? p.selling_price : p.price;
-      const listPrice = p.list_price !== undefined ? p.list_price : p.was;
+    grid.innerHTML = filtered.map(createProductCardHTML).join("");
+  }
 
-      const priceHTML = listPrice && listPrice > sellingPrice
-        ? '<span class="was">' + window.Formatters.formatINR(listPrice) + '</span>' + window.Formatters.formatINR(sellingPrice)
-        : window.Formatters.formatINR(sellingPrice);
+  async function renderBestCollection() {
+    const grid = document.getElementById("bestCollectionGrid");
+    if (!grid) return;
 
+    if (!liveProducts || liveProducts.length === 0) {
+      await fetchProductsFromAPI();
+    }
+
+    const bestItems = liveProducts.filter(function(p) {
+      return p.is_best_collection || p.featured || p.is_featured;
+    });
+
+    const displayList = bestItems.length > 0 ? bestItems : liveProducts;
+
+    if (displayList.length === 0) {
+      grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 3em 1em; color: var(--text-soft); font-family: var(--font-body);"><p style="font-size: 1.1rem;">No products in collection.</p></div>';
+      return;
+    }
+
+    grid.innerHTML = displayList.map(createProductCardHTML).join("");
+  }
+
+  function renderMarqueeProducts() {
+    const marqueeTrack = document.getElementById("marqueeTrack");
+    if (!marqueeTrack) return;
+    if (!liveProducts || liveProducts.length === 0) return;
+
+    const productSlots = liveProducts.concat(liveProducts);
+    marqueeTrack.innerHTML = productSlots.map(function(p) {
       let rawImg = p.image_url || p.image || (p.images && p.images.length > 0 ? (typeof p.images[0] === 'string' ? p.images[0] : p.images[0].image_url || p.images[0].url) : "");
-      let imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawImg, true) : rawImg;
-
-      const mediaHTML = imgPath
-        ? '<img src="' + imgPath + '" alt="' + window.Formatters.escapeHTML(p.name) + '">'
-        : '<div class="media-slot" data-placeholder="Add product image"></div>';
-
-      const stockQty = p.stock_quantity !== undefined ? p.stock_quantity : (p.stock !== undefined ? p.stock : 0);
-      const isOutOfStock = stockQty <= 0;
+      let imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawImg, false) : rawImg;
+      const fallbackSrc = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/products/model-photo-1.jpg", false) : "assets/images/products/model-photo-1.jpg";
 
       return `
-        <article class="product-card" data-id="${pId}">
-          <div class="product-media" onclick="window.location.href='pages/customer/product-details.html?id=${pId}'" style="cursor:pointer; position:relative;">
-            ${mediaHTML}
-            ${isOutOfStock ? '<span style="position:absolute; top:.6em; left:.6em; background:rgba(0,0,0,.75); color:#fff; font-size:.68rem; font-weight:600; padding:.2em .6em; border-radius:3px; text-transform:uppercase;">Out of Stock</span>' : ''}
-          </div>
-          <h3 class="product-name" onclick="window.location.href='pages/customer/product-details.html?id=${pId}'" style="cursor:pointer;">${window.Formatters.escapeHTML(p.name)}</h3>
-          <p class="product-price">${priceHTML}</p>
-
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:.5em; margin-top:.8em;">
-            <button type="button" class="btn btn-outline product-btn" data-add="${pId}" ${isOutOfStock ? 'disabled style="opacity:.5; cursor:not-allowed;"' : ''} style="padding:.5em .3em; font-size:.76rem;">${isOutOfStock ? 'Out of Stock' : 'Add to Bag'}</button>
-            <button type="button" class="btn btn-primary product-btn" data-buy="${pId}" ${isOutOfStock ? 'disabled style="opacity:.5; cursor:not-allowed;"' : ''} style="padding:.5em .3em; font-size:.76rem;">Buy Now</button>
-          </div>
-        </article>
+        <div class="marquee-slot" onclick="window.location.href='pages/customer/product-details.html?id=${p.id}'" style="cursor:pointer;" title="${window.Formatters ? window.Formatters.escapeHTML(p.name) : p.name}">
+          <img src="${imgPath || fallbackSrc}" alt="${window.Formatters ? window.Formatters.escapeHTML(p.name) : p.name}" onerror="this.onerror=null; this.src='${fallbackSrc}';">
+        </div>
       `;
     }).join("");
   }
 
   function addToCart(id) {
-    const product = PRODUCTS.find(function(p) { return String(p.id).trim() === String(id).trim(); });
+    const product = (liveProducts && liveProducts.find(function(p) { return String(p.id).trim() === String(id).trim(); })) ||
+      (window.StorageUtils ? (window.StorageUtils.readJSON("rv_products", []) || []).find(function(p) { return String(p.id).trim() === String(id).trim(); }) : null);
     if (!product) return;
 
     const stockQty = product.stock_quantity !== undefined ? product.stock_quantity : (product.stock !== undefined ? product.stock : 0);
@@ -180,7 +177,8 @@
   }
 
   function buyNow(id) {
-    const product = PRODUCTS.find(function(p) { return p.id === id; });
+    const product = (liveProducts && liveProducts.find(function(p) { return String(p.id).trim() === String(id).trim(); })) ||
+      (window.StorageUtils ? (window.StorageUtils.readJSON("rv_products", []) || []).find(function(p) { return String(p.id).trim() === String(id).trim(); }) : null);
     if (!product) return;
     const qty = 1;
     const checkoutContext = Object.assign({}, product, { qty: 1, size: 'M' });
@@ -438,63 +436,7 @@
       }
     }
 
-    // 4. Banner 1 Section
-    if (siteContent.banner1) {
-      const b1 = siteContent.banner1;
-      const b1Sec = document.getElementById("banner1Section");
-      const b1Div = document.getElementById("banner1Divider");
-      const b1Eyebrow = document.getElementById("banner1Eyebrow");
-      const b1Title = document.getElementById("banner1Title");
-      const b1Desc = document.getElementById("banner1Description");
-      const b1Cta = document.getElementById("banner1Cta");
-      const b1Media = document.getElementById("banner1Media");
 
-      if (b1Sec) b1Sec.style.display = b1.isActive !== false ? "" : "none";
-      if (b1Div) b1Div.style.display = b1.isActive !== false ? "" : "none";
-      if (b1Eyebrow && b1.eyebrow) b1Eyebrow.textContent = b1.eyebrow;
-      if (b1Title && b1.title) b1Title.textContent = b1.title;
-      if (b1Desc && b1.description) b1Desc.textContent = b1.description;
-      if (b1Cta) {
-        if (b1.ctaText || b1.cta_text) b1Cta.textContent = (b1.ctaText || b1.cta_text) + " \u2192";
-        if (b1.ctaLink || b1.cta_link) b1Cta.setAttribute("href", b1.ctaLink || b1.cta_link);
-      }
-      if (b1Media && (b1.image || b1.image_url)) {
-        let b1Src = b1.image || b1.image_url;
-        b1Src = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(b1Src, false) : b1Src;
-        b1Media.innerHTML = `<img src="${b1Src}" alt="${window.Formatters ? window.Formatters.escapeHTML(b1.title || '') : (b1.title || '')}">`;
-      }
-    }
-
-    // 5. Banner 2 Section
-    if (siteContent.banner2) {
-      const b2 = siteContent.banner2;
-      const b2Sec = document.getElementById("banner2Section");
-      const b2Div = document.getElementById("banner2Divider");
-      const b2Eyebrow = document.getElementById("banner2Eyebrow");
-      const b2Title = document.getElementById("banner2Title");
-      const b2Desc = document.getElementById("banner2Description");
-      const b2Cta = document.getElementById("banner2Cta");
-      const b2Media = document.getElementById("banner2Media");
-
-      if (b2Sec) b2Sec.style.display = b2.isActive !== false ? "" : "none";
-      if (b2Div) b2Div.style.display = b2.isActive !== false ? "" : "none";
-      if (b2Eyebrow && b2.eyebrow) b2Eyebrow.textContent = b2.eyebrow;
-      if (b2Title && b2.title) b2Title.textContent = b2.title;
-      if (b2Desc && b2.description) b2Desc.textContent = b2.description;
-      if (b2Cta) {
-        if (b2.ctaText || b2.cta_text) b2Cta.textContent = (b2.ctaText || b2.cta_text) + " \u2192";
-        if (b2.ctaLink || b2.cta_link) b2Cta.setAttribute("href", b2.ctaLink || b2.cta_link);
-      }
-      if (b2Media && (b2.image || b2.image_url)) {
-        let b2Src = b2.image || b2.image_url;
-        b2Src = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(b2Src, false) : b2Src;
-        if (b2Src.endsWith(".mp4")) {
-          b2Media.innerHTML = `<video autoplay muted loop playsinline style="width:100%; height:100%; object-fit:cover;"><source src="${b2Src}" type="video/mp4"></video>`;
-        } else {
-          b2Media.innerHTML = `<img src="${b2Src}" alt="${window.Formatters ? window.Formatters.escapeHTML(b2.title || '') : (b2.title || '')}">`;
-        }
-      }
-    }
 
     // 6. Section Titles (Categories, Best Collection, New Arrivals)
     const catEyebrowEl = document.getElementById("categoriesEyebrow");
@@ -548,14 +490,43 @@
     }
   });
 
+  function initCarouselNav() {
+    function setupCarousel(prevId, nextId, trackContainerId) {
+      const prevBtn = document.getElementById(prevId);
+      const nextBtn = document.getElementById(nextId);
+      const container = document.getElementById(trackContainerId);
+      if (!container) return;
+
+      if (prevBtn) {
+        prevBtn.addEventListener("click", function() {
+          container.scrollBy({ left: -320, behavior: "smooth" });
+        });
+      }
+      if (nextBtn) {
+        nextBtn.addEventListener("click", function() {
+          container.scrollBy({ left: 320, behavior: "smooth" });
+        });
+      }
+    }
+
+    setupCarousel("bestColPrev", "bestColNext", "bestCollectionTrack");
+    setupCarousel("shopColPrev", "shopColNext", "shopCollectionTrack");
+  }
+
   document.addEventListener("DOMContentLoaded", function() {
     if (window.NavbarComponent) window.NavbarComponent.init();
     if (window.FooterComponent) window.FooterComponent.init();
     syncWebsiteContent();
     renderCategories();
-    renderProducts();
     renderCart();
     initHeroSlider();
+    initCarouselNav();
+
+    fetchProductsFromAPI().then(function() {
+      renderProducts();
+      renderBestCollection();
+      renderMarqueeProducts();
+    });
 
     if (window.NavbarComponent) {
       window.NavbarComponent.updateUserAvatar(currentUser);
@@ -570,9 +541,10 @@
       });
     });
 
-    // Product Grid Action click handlers
-    const gridEl = document.getElementById("productGrid");
-    if (gridEl) {
+    // Helper for product grid action clicks
+    function setupGridClickListener(gridId) {
+      const gridEl = document.getElementById(gridId);
+      if (!gridEl) return;
       gridEl.addEventListener("click", function(e) {
         const up = e.target.closest("[data-qty-card-up]");
         const down = e.target.closest("[data-qty-card-down]");
@@ -608,6 +580,9 @@
         }
       });
     }
+
+    setupGridClickListener("productGrid");
+    setupGridClickListener("bestCollectionGrid");
 
     // Cart Drawer & Checkout triggers (if present)
     const cartClose = document.getElementById("cartClose");
