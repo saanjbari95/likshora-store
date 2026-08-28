@@ -4,6 +4,11 @@
    ========================================================= */
 
 (function () {
+  const allowedNames = ["Cream/White Paisley Tie-Up Kurti", "Brown Floral Printed Sleeveless Kurti", "Riva Sleeveless Kurti", "Meher Bell Sleeve Kurti", "Maroon Paisley Printed Kurti"];
+  function isValidCatalog(list) {
+    return Array.isArray(list) && list.length === 5 && list.every(function(p) { return p && allowedNames.indexOf(p.name) !== -1; });
+  }
+
   const DEFAULT_EXTENDED_PRODUCTS = (window.RV_CONFIG && Array.isArray(window.RV_CONFIG.DEFAULT_PRODUCTS)) ? window.RV_CONFIG.DEFAULT_PRODUCTS : [];
 
   const storedProds = window.StorageUtils ? window.StorageUtils.readJSON(
@@ -11,7 +16,10 @@
     DEFAULT_EXTENDED_PRODUCTS
   ) : DEFAULT_EXTENDED_PRODUCTS;
 
-  const PRODUCTS = (Array.isArray(storedProds) && storedProds.length === 5) ? storedProds : DEFAULT_EXTENDED_PRODUCTS;
+  const PRODUCTS = isValidCatalog(storedProds) ? storedProds : DEFAULT_EXTENDED_PRODUCTS;
+  if (window.StorageUtils && !isValidCatalog(storedProds)) {
+    window.StorageUtils.writeJSON(window.RV_CONFIG ? window.RV_CONFIG.STORAGE_KEYS.PRODUCTS : "rv_products", DEFAULT_EXTENDED_PRODUCTS);
+  }
 
   let globalFetchedProducts = PRODUCTS;
 

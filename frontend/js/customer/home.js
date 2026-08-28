@@ -50,8 +50,14 @@
 
   let productsPromise = null;
 
+  function isValidCatalog(list) {
+    if (!Array.isArray(list) || list.length !== 5) return false;
+    const allowed = ["Cream/White Paisley Tie-Up Kurti", "Brown Floral Printed Sleeveless Kurti", "Riva Sleeveless Kurti", "Meher Bell Sleeve Kurti", "Maroon Paisley Printed Kurti"];
+    return list.every(function(p) { return p && allowed.indexOf(p.name) !== -1; });
+  }
+
   async function fetchProductsFromAPI() {
-    if (liveProducts && liveProducts.length > 0) return liveProducts;
+    if (isValidCatalog(liveProducts)) return liveProducts;
     if (productsPromise) return await productsPromise;
 
     productsPromise = (async function() {
@@ -60,8 +66,11 @@
           const res = await window.ProductAPI.getProducts({ per_page: 100 });
           if (res.success && res.data) {
             const list = Array.isArray(res.data.products) ? res.data.products : (Array.isArray(res.data) ? res.data : []);
-            if (list.length > 0) {
+            if (isValidCatalog(list)) {
               liveProducts = list;
+              if (window.StorageUtils) {
+                window.StorageUtils.writeJSON(window.RV_CONFIG.STORAGE_KEYS.PRODUCTS, liveProducts);
+              }
               return liveProducts;
             }
           }
@@ -70,8 +79,8 @@
         }
       }
       const fallbackProducts = window.StorageUtils ? window.StorageUtils.readJSON(window.RV_CONFIG.STORAGE_KEYS.PRODUCTS, []) : [];
-      liveProducts = (Array.isArray(fallbackProducts) && fallbackProducts.length === 5) ? fallbackProducts : (window.RV_CONFIG ? window.RV_CONFIG.DEFAULT_PRODUCTS : []);
-      if (window.StorageUtils && liveProducts.length === 5) {
+      liveProducts = isValidCatalog(fallbackProducts) ? fallbackProducts : (window.RV_CONFIG ? window.RV_CONFIG.DEFAULT_PRODUCTS : []);
+      if (window.StorageUtils && isValidCatalog(liveProducts)) {
         window.StorageUtils.writeJSON(window.RV_CONFIG.STORAGE_KEYS.PRODUCTS, liveProducts);
       }
       return liveProducts;

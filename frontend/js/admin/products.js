@@ -6,10 +6,15 @@
 (function() {
   const PRODUCTS_KEY = "rv_products";
 
+  const allowedNames = ["Cream/White Paisley Tie-Up Kurti", "Brown Floral Printed Sleeveless Kurti", "Riva Sleeveless Kurti", "Meher Bell Sleeve Kurti", "Maroon Paisley Printed Kurti"];
+  function isValidCatalog(list) {
+    return Array.isArray(list) && list.length === 5 && list.every(function(p) { return p && allowedNames.indexOf(p.name) !== -1; });
+  }
+
   const DEFAULT_PRODUCTS = (window.RV_CONFIG && Array.isArray(window.RV_CONFIG.DEFAULT_PRODUCTS)) ? window.RV_CONFIG.DEFAULT_PRODUCTS : [];
 
   let storedAdminProds = window.StorageUtils ? window.StorageUtils.readJSON(PRODUCTS_KEY, DEFAULT_PRODUCTS) : DEFAULT_PRODUCTS;
-  let products = (Array.isArray(storedAdminProds) && storedAdminProds.length === 5) ? storedAdminProds : DEFAULT_PRODUCTS;
+  let products = isValidCatalog(storedAdminProds) ? storedAdminProds : DEFAULT_PRODUCTS;
   let currentPage = 1;
   const itemsPerPage = 6;
   let pendingDeleteId = null;

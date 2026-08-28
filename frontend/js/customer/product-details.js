@@ -4,10 +4,15 @@
    ========================================================= */
 
 (function() {
+  const allowedNames = ["Cream/White Paisley Tie-Up Kurti", "Brown Floral Printed Sleeveless Kurti", "Riva Sleeveless Kurti", "Meher Bell Sleeve Kurti", "Maroon Paisley Printed Kurti"];
+  function isValidCatalog(list) {
+    return Array.isArray(list) && list.length === 5 && list.every(function(p) { return p && allowedNames.indexOf(p.name) !== -1; });
+  }
+
   const DEFAULT_EXTENDED_PRODUCTS = (window.RV_CONFIG && Array.isArray(window.RV_CONFIG.DEFAULT_PRODUCTS)) ? window.RV_CONFIG.DEFAULT_PRODUCTS : [];
 
   const storedProdList = window.StorageUtils ? window.StorageUtils.readJSON("rv_products", DEFAULT_EXTENDED_PRODUCTS) : DEFAULT_EXTENDED_PRODUCTS;
-  const PRODUCTS = (storedProdList && storedProdList.length === 5) ? storedProdList : DEFAULT_EXTENDED_PRODUCTS;
+  const PRODUCTS = isValidCatalog(storedProdList) ? storedProdList : DEFAULT_EXTENDED_PRODUCTS;
 
   let selectedSize = "M";
   let selectedQty = 1;

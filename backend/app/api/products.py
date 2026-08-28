@@ -91,8 +91,16 @@ def seed_catalog_if_empty():
             db.session.add(c)
         db.session.commit()
 
+    target_names = {
+        "Cream/White Paisley Tie-Up Kurti",
+        "Brown Floral Printed Sleeveless Kurti",
+        "Riva Sleeveless Kurti",
+        "Meher Bell Sleeve Kurti",
+        "Maroon Paisley Printed Kurti",
+    }
     existing = Product.query.all()
-    if not existing or len(existing) != 5:
+    existing_names = {p.name for p in existing}
+    if not existing or len(existing) != 5 or existing_names != target_names:
         ProductImage.query.delete()
         Product.query.delete()
         db.session.commit()
