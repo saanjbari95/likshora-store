@@ -47,15 +47,22 @@ def create_app(config_name=None) -> Flask:
     # Register Centralized Error Handlers
     register_error_handlers(app)
 
-    # Global HTTP Security Response Headers Handler
+    # Global HTTP Security & Caching Response Headers Handler
     @app.after_request
     def apply_security_headers(response):
+        from flask import request
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         if app.config.get("FLASK_ENV") == "production":
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+
+        # Add safe browser caching headers for public read-only API GET requests
+        if request.method == "GET" and response.status_code == 200:
+            public_cache_paths = ("/api/v1/products", "/api/v1/categories", "/api/v1/content", "/api/v1/banners")
+            if any(request.path.startswith(p) for p in public_cache_paths) and "Authorization" not in request.headers:
+                response.headers["Cache-Control"] = "public, max-age=60, s-maxage=120"
         return response
 
     # Start keep-alive pinger in production (prevents Render free tier sleep)

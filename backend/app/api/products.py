@@ -70,9 +70,16 @@ def serialize_product(product: Product, include_details: bool = True) -> dict:
     return res
 
 
+_catalog_seeded = False
+
+
 def seed_catalog_if_empty():
     """Ensure default categories exist and seed the 5 unique Kurti products with their image galleries."""
-    if Category.query.count() == 0:
+    global _catalog_seeded
+    if _catalog_seeded:
+        return
+
+    if Category.query.first() is None:
         default_cats = [
             Category(name="Neer", slug="neer", description="Elegant handcrafted cotton kurtas cut for effortless daily grace.", image_url="assets/images/categories/NEER.jpeg", is_active=True),
             Category(name="Noor", slug="noor", description="Luminous, festive edit featuring intricate artisanal details.", image_url="assets/images/categories/NOOR.jpeg", is_active=True),
@@ -84,7 +91,7 @@ def seed_catalog_if_empty():
             db.session.add(c)
         db.session.commit()
 
-    if Product.query.count() == 0:
+    if Product.query.first() is None:
         cat_map = {c.slug: c.id for c in Category.query.all()}
         products_data = [
             {
@@ -215,6 +222,7 @@ def seed_catalog_if_empty():
                 )
 
         db.session.commit()
+    _catalog_seeded = True
 
 
 @api_v1.route("/products", methods=["GET"])

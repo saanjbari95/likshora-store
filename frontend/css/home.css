@@ -6,8 +6,8 @@
 /* ---------- Categories Section ---------- */
 .categories-section {
   max-width: 1320px;
-  margin: 0 auto;
-  padding: 1em 1.5em 1.2em;
+  margin: 1.5em auto 2em;
+  padding: 2.2em 1.5em 2.5em;
 }
 .categories-section .section-head {
   margin-bottom: 1.4em;
@@ -70,8 +70,8 @@
 .best-collection-section,
 .products-section {
   max-width: 1320px;
-  margin: 0 auto;
-  padding: 1em 1.5em 2.5em;
+  margin: 1.5em auto;
+  padding: 2.2em 1.5em 3.2em;
   position: relative;
 }
 .best-collection-section .section-head,
@@ -156,10 +156,10 @@
 @media (max-width: 768px) {
   .best-collection-section,
   .products-section {
-    padding: 1.8em 1em 2.5em;
+    padding: 2.2em 1em 3em;
   }
   .carousel-track .product-card {
-    flex: 0 0 calc(50% - 0.75em) !important;
+    flex: 0 0 calc(44% - 0.6em) !important;
   }
   .carousel-nav.prev {
     left: 2px;
@@ -171,7 +171,7 @@
 
 @media (max-width: 480px) {
   .carousel-track .product-card {
-    flex: 0 0 calc(75% - 0.5em) !important;
+    flex: 0 0 calc(62% - 0.5em) !important;
   }
   .carousel-nav {
     display: none;
@@ -271,7 +271,7 @@
 /* ---------- Photoshoot Video Banner Section ---------- */
 .photoshoot-video-section {
   max-width: 1320px;
-  margin: 2em auto;
+  margin: 3.5em auto;
   padding: 0 1.5em;
 }
 

@@ -1,5 +1,6 @@
 import re
 from flask import jsonify, request, g
+from sqlalchemy.orm import selectinload
 from app.api import api_v1
 from app.auth.decorators import require_admin
 from app.models import Category, Product
@@ -35,7 +36,7 @@ def serialize_category(category: Category) -> dict:
 def get_categories():
     """Retrieve list of categories."""
     include_inactive = request.args.get("include_inactive", "").lower() == "true"
-    query = Category.query
+    query = Category.query.options(selectinload(Category.products))
 
     # Only expose inactive categories if explicitly requested
     if not include_inactive:

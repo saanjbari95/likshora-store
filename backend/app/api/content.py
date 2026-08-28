@@ -59,15 +59,22 @@ DEFAULT_ROTATING_MODELS = [
 ]
 
 
+_content_seeded = False
+
+
 def seed_default_content_if_empty():
     """Ensure default site content, banners, and rotating models exist in DB."""
+    global _content_seeded
+    if _content_seeded:
+        return
+
+    existing_keys = {sc.key for sc in SiteContent.query.all()}
     for key, val in DEFAULT_SITE_CONTENT.items():
-        existing = SiteContent.query.filter_by(key=key).first()
-        if not existing:
+        if key not in existing_keys:
             str_val = json.dumps(val) if isinstance(val, (dict, list, bool)) else str(val)
             db.session.add(SiteContent(key=key, value=str_val))
 
-    if Banner.query.count() == 0:
+    if Banner.query.first() is None:
         for slide in DEFAULT_HERO_SLIDES:
             db.session.add(Banner(
                 title=slide.get("title"),
@@ -80,7 +87,7 @@ def seed_default_content_if_empty():
                 is_active=True,
             ))
 
-    if RotatingModel.query.count() == 0:
+    if RotatingModel.query.first() is None:
         for mod in DEFAULT_ROTATING_MODELS:
             db.session.add(RotatingModel(
                 name=mod["name"],
@@ -95,6 +102,7 @@ def seed_default_content_if_empty():
                 mod.image_url = mod.image_url.replace("MODEL MARQUEE", "infinite")
 
     db.session.commit()
+    _content_seeded = True
 
 
 @api_v1.route("/content", methods=["GET"])

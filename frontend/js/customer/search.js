@@ -61,7 +61,27 @@
     `;
   }
 
-  function executeSearch() {
+  let liveSearchProducts = PRODUCTS;
+
+  async function fetchSearchProducts() {
+    if (window.ProductAPI && window.ProductAPI.getProducts) {
+      try {
+        const res = await window.ProductAPI.getProducts({ per_page: 100 });
+        if (res.success && res.data) {
+          const list = Array.isArray(res.data.products) ? res.data.products : (Array.isArray(res.data) ? res.data : []);
+          if (list.length > 0) {
+            liveSearchProducts = list;
+            return liveSearchProducts;
+          }
+        }
+      } catch (e) {
+        console.warn("Could not fetch products for search page:", e);
+      }
+    }
+    return liveSearchProducts;
+  }
+
+  async function executeSearch() {
     const inputEl = document.getElementById("searchPageInput");
     const query = inputEl ? inputEl.value.trim().toLowerCase() : "";
     const categoryFilter = document.getElementById("searchCategoryFilter") ? document.getElementById("searchCategoryFilter").value : "all";
@@ -71,8 +91,12 @@
 
     if (!grid) return;
 
-    let matches = PRODUCTS.filter(function(p) {
-      const matchQuery = !query || p.name.toLowerCase().includes(query);
+    if (!liveSearchProducts || liveSearchProducts === PRODUCTS) {
+      await fetchSearchProducts();
+    }
+
+    let matches = (liveSearchProducts || PRODUCTS).filter(function(p) {
+      const matchQuery = !query || (p.name && p.name.toLowerCase().includes(query));
       const matchCat = categoryFilter === "all" || (p.category && p.category === categoryFilter);
       return matchQuery && matchCat;
     });

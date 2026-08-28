@@ -407,7 +407,10 @@ def create_order():
 @require_auth
 def get_user_orders():
     """Retrieve paginated order history for current user."""
-    query = Order.query.options(selectinload(Order.order_items), selectinload(Order.shipments)).filter(Order.user_id == g.current_user.id)
+    query = Order.query.options(
+        selectinload(Order.order_items).selectinload(OrderItem.product).selectinload(Product.images),
+        selectinload(Order.shipments)
+    ).filter(Order.user_id == g.current_user.id)
 
     status_param = request.args.get("status", "").strip().lower()
     if status_param:
@@ -442,7 +445,10 @@ def get_user_orders():
 @require_auth
 def get_order_detail(order_identifier):
     """Retrieve single order details (IDOR protected)."""
-    query = Order.query.options(selectinload(Order.order_items), selectinload(Order.shipments)).filter(Order.user_id == g.current_user.id)
+    query = Order.query.options(
+        selectinload(Order.order_items).selectinload(OrderItem.product).selectinload(Product.images),
+        selectinload(Order.shipments)
+    ).filter(Order.user_id == g.current_user.id)
 
     if order_identifier.isdigit():
         order = query.filter(Order.id == int(order_identifier)).first()

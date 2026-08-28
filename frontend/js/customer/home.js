@@ -48,24 +48,36 @@
     renderBestCollection();
   }
 
+  let productsPromise = null;
+
   async function fetchProductsFromAPI() {
-    if (window.ProductAPI && window.ProductAPI.getProducts) {
-      try {
-        const res = await window.ProductAPI.getProducts({ per_page: 100 });
-        if (res.success && res.data) {
-          const list = Array.isArray(res.data.products) ? res.data.products : (Array.isArray(res.data) ? res.data : []);
-          if (list.length > 0) {
-            liveProducts = list;
-            return liveProducts;
+    if (liveProducts && liveProducts.length > 0) return liveProducts;
+    if (productsPromise) return await productsPromise;
+
+    productsPromise = (async function() {
+      if (window.ProductAPI && window.ProductAPI.getProducts) {
+        try {
+          const res = await window.ProductAPI.getProducts({ per_page: 100 });
+          if (res.success && res.data) {
+            const list = Array.isArray(res.data.products) ? res.data.products : (Array.isArray(res.data) ? res.data : []);
+            if (list.length > 0) {
+              liveProducts = list;
+              return liveProducts;
+            }
           }
+        } catch (e) {
+          console.warn("[home.js] Could not fetch products from API:", e);
         }
-      } catch (e) {
-        console.warn("[home.js] Could not fetch products from API:", e);
       }
-    }
-    const fallbackProducts = window.StorageUtils ? window.StorageUtils.readJSON(window.RV_CONFIG.STORAGE_KEYS.PRODUCTS, []) : [];
-    liveProducts = Array.isArray(fallbackProducts) ? fallbackProducts : [];
-    return liveProducts;
+      const fallbackProducts = window.StorageUtils ? window.StorageUtils.readJSON(window.RV_CONFIG.STORAGE_KEYS.PRODUCTS, []) : [];
+      liveProducts = Array.isArray(fallbackProducts) ? fallbackProducts : [];
+      return liveProducts;
+    })();
+
+    const result = await productsPromise;
+    productsPromise = null;
+    if (window.setSearchProducts) window.setSearchProducts(result);
+    return result;
   }
 
   function createProductCardHTML(p) {
@@ -85,7 +97,7 @@
     const fallbackImgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/products/product-kurti-1.jpg", false) : "assets/images/products/product-kurti-1.jpg";
 
     const mediaHTML = imgPath
-      ? '<img src="' + imgPath + '" alt="' + window.Formatters.escapeHTML(p.name) + '" onerror="this.onerror=null; this.src=\'' + fallbackImgPath + '\';">'
+      ? '<img src="' + imgPath + '" alt="' + window.Formatters.escapeHTML(p.name) + '" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=\'' + fallbackImgPath + '\';">'
       : '<div class="media-slot" data-placeholder="Add product image"></div>';
 
     const wishlisted = isWishlisted(pId);

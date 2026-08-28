@@ -44,7 +44,7 @@
 
     const fallbackImgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/products/product-kurti-1.jpg", true) : "../../assets/images/products/product-kurti-1.jpg";
     const mediaHTML = imgPath
-      ? '<img src="' + imgPath + '" alt="' + window.Formatters.escapeHTML(p.name) + '" onerror="this.onerror=null; this.src=\'' + fallbackImgPath + '\';">'
+      ? '<img src="' + imgPath + '" alt="' + window.Formatters.escapeHTML(p.name) + '" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=\'' + fallbackImgPath + '\';">'
       : '<div class="media-slot" data-placeholder="Add product image"></div>';
 
     const isWishlisted = Boolean(wishlistState[p.id]);
@@ -112,8 +112,9 @@
 
     if (window.Loader) window.Loader.show(grid);
 
-    const categoryFilter = document.getElementById("categoryFilter") ? document.getElementById("categoryFilter").value : "all";
-    const sortValue = document.getElementById("sortSelect") ? document.getElementById("sortSelect").value : "featured";
+    const queryParams = getQueryParams();
+    const categoryFilter = document.getElementById("categoryFilter") ? document.getElementById("categoryFilter").value : (queryParams.category || "all");
+    const sortValue = document.getElementById("sortSelect") ? document.getElementById("sortSelect").value : (queryParams.sort || "featured");
 
     let fetchedProducts = globalFetchedProducts;
     if (window.ProductAPI && window.ProductAPI.getProducts) {

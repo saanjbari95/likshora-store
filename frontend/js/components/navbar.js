@@ -41,6 +41,24 @@ window.NavbarComponent = (function() {
           window.renderSearchResults(e.target.value);
         }
       });
+      searchInput.addEventListener("keydown", function(e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const query = (e.target.value || "").trim();
+          if (query) {
+            const isSubpage = window.location.pathname.includes("/pages/");
+            const isProfile = window.location.pathname.includes("/pages/profile/");
+            const isAuth = window.location.pathname.includes("/pages/auth/");
+            let targetUrl = "pages/customer/search.html?q=" + encodeURIComponent(query);
+            if (isSubpage && !isProfile && !isAuth) {
+              targetUrl = "search.html?q=" + encodeURIComponent(query);
+            } else if (isProfile || isAuth) {
+              targetUrl = "../customer/search.html?q=" + encodeURIComponent(query);
+            }
+            window.location.href = targetUrl;
+          }
+        }
+      });
     }
     // About & Story Modal Triggers
     function ensureAboutModal() {
@@ -624,6 +642,103 @@ window.NavbarComponent = (function() {
       }
     });
   }
+
+  let searchProductsCache = null;
+  let searchProductsPromise = null;
+
+  async function getSearchProducts() {
+    if (searchProductsCache && searchProductsCache.length > 0) return searchProductsCache;
+    if (searchProductsPromise) return await searchProductsPromise;
+
+    searchProductsPromise = (async function() {
+      if (window.ProductAPI && window.ProductAPI.getProducts) {
+        try {
+          const res = await window.ProductAPI.getProducts({ per_page: 100 });
+          if (res.success && res.data) {
+            const list = Array.isArray(res.data.products) ? res.data.products : (Array.isArray(res.data) ? res.data : []);
+            if (list.length > 0) {
+              searchProductsCache = list;
+              return searchProductsCache;
+            }
+          }
+        } catch (e) {
+          console.warn("Could not fetch products for navbar search:", e);
+        }
+      }
+      const fallback = window.StorageUtils ? window.StorageUtils.readJSON(window.RV_CONFIG ? window.RV_CONFIG.STORAGE_KEYS.PRODUCTS : "rv_products", []) : [];
+      searchProductsCache = Array.isArray(fallback) ? fallback : [];
+      return searchProductsCache;
+    })();
+
+    const result = await searchProductsPromise;
+    searchProductsPromise = null;
+    return result;
+  }
+
+  function getProductDetailsRedirectPath(productId) {
+    const path = window.location.pathname;
+    if (path.includes("/pages/customer/")) {
+      return "product-details.html?id=" + productId;
+    } else if (path.includes("/pages/profile/") || path.includes("/pages/auth/")) {
+      return "../customer/product-details.html?id=" + productId;
+    } else {
+      return "pages/customer/product-details.html?id=" + productId;
+    }
+  }
+
+  window.renderSearchResults = async function(query) {
+    const resultsWrap = document.getElementById("searchResults");
+    if (!resultsWrap) return;
+    const q = (query || "").trim().toLowerCase();
+    if (!q) {
+      resultsWrap.classList.remove("open");
+      resultsWrap.innerHTML = "";
+      return;
+    }
+
+    const products = await getSearchProducts();
+    const matches = products.filter(function(p) {
+      return p && p.name && p.name.toLowerCase().includes(q);
+    });
+
+    if (matches.length === 0) {
+      resultsWrap.innerHTML = '<p class="search-no-results">No results found for “' + (window.Formatters ? window.Formatters.escapeHTML(q) : q) + '”.</p>';
+      resultsWrap.classList.add("open");
+      return;
+    }
+
+    const isSubpage = window.location.pathname.includes("/pages/");
+
+    resultsWrap.innerHTML = matches.map(function(p) {
+      const sellingPrice = p.selling_price !== undefined ? p.selling_price : p.price;
+      const listPrice = p.list_price !== undefined ? p.list_price : (p.was !== undefined ? p.was : p.compare_at_price);
+
+      const priceHTML = (listPrice && listPrice > sellingPrice)
+        ? '<span class="was">' + (window.Formatters ? window.Formatters.formatINR(listPrice) : '₹' + listPrice) + '</span>' + (window.Formatters ? window.Formatters.formatINR(sellingPrice) : '₹' + sellingPrice)
+        : (window.Formatters ? window.Formatters.formatINR(sellingPrice) : '₹' + sellingPrice);
+
+      let rawImg = p.image_url || p.image || (p.images && p.images.length > 0 ? (typeof p.images[0] === 'string' ? p.images[0] : (p.images[0].image_url || p.images[0].url)) : "");
+      let imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawImg, isSubpage) : rawImg;
+
+      const redirectUrl = getProductDetailsRedirectPath(p.id);
+
+      return `
+        <a href="${redirectUrl}" class="search-result-item" style="text-decoration:none;">
+          <span class="search-result-thumb">${imgPath ? '<img src="' + imgPath + '" alt="' + (window.Formatters ? window.Formatters.escapeHTML(p.name) : p.name) + '">' : ''}</span>
+          <span class="search-result-name">${window.Formatters ? window.Formatters.escapeHTML(p.name) : p.name}</span>
+          <span class="search-result-price">${priceHTML}</span>
+        </a>
+      `;
+    }).join("");
+
+    resultsWrap.classList.add("open");
+  };
+
+  window.setSearchProducts = function(products) {
+    if (Array.isArray(products) && products.length > 0) {
+      searchProductsCache = products;
+    }
+  };
 
   function openSearch() {
     const searchPanel = document.getElementById("searchPanel");

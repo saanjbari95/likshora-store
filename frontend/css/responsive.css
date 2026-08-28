@@ -750,10 +750,21 @@ main, section, .pdp-layout, .cart-page-layout, .checkout-layout, .profile-page-l
     border-radius: 999px;
   }
   .products-section .product-grid .product-card {
-    flex: 0 0 min(260px, 80vw) !important;
-    width: min(260px, 80vw) !important;
+    flex: 0 0 min(210px, 64vw) !important;
+    width: min(210px, 64vw) !important;
     scroll-snap-align: start;
     scroll-margin-left: .5em;
+  }
+
+  .carousel-track .product-card,
+  .products-section .product-grid .product-card {
+    padding-bottom: 0.2em;
+  }
+  .product-card .product-name {
+    font-size: clamp(0.84rem, 3vw, 0.94rem);
+  }
+  .product-card .product-price {
+    font-size: clamp(0.8rem, 2.8vw, 0.88rem);
   }
 
   .footer-top { grid-template-columns: repeat(4, 1fr); gap: 1em 0.5em; padding: 4em 0.5em 1.8em; text-align: center; }
