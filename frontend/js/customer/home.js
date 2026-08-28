@@ -316,14 +316,14 @@
   let heroSliderTimer = null;
 
   const DEFAULT_HERO_SLIDES = [
-    { title: "Welcome to Likshora", description: "Where elegance meets effortless style.", image: "assets/images/banners/IMG_3170.JPG.jpeg" },
-    { title: "Elegance, Made for You", description: "Timeless styles designed to make every moment beautiful.", image: "assets/images/banners/IMG_3183.JPG.jpeg" },
-    { title: "Where Tradition Meets Trend", description: "Contemporary fashion inspired by timeless Indian elegance.", image: "assets/images/banners/IMG_3189.JPG.jpeg" },
-    { title: "Timeless Looks, Modern You", description: "Classic charm with a modern touch.", image: "assets/images/banners/IMG_3240.JPG.jpeg" },
-    { title: "Everyday, But Effortless", description: "Comfortable styles made for your everyday moments.", image: "assets/images/banners/IMG_3241.JPG.jpeg" },
-    { title: "Wear Your Confidence", description: "Styles that let your personality shine.", image: "assets/images/banners/IMG_3252.JPG.jpeg" },
-    { title: "Your Style. Your Story.", description: "Express yourself with fashion that feels uniquely you.", image: "assets/images/banners/IMG_3170.JPG.jpeg" },
-    { title: "Find Your Likshora Look", description: "Discover styles made to become your new favourites.", image: "assets/images/banners/IMG_3183.JPG.jpeg" }
+    { title: "Welcome to Likshora", description: "Where elegance meets effortless style.", image: "assets/images/IMG_3122.JPG.jpeg" },
+    { title: "Elegance, Made for You", description: "Timeless styles designed to make every moment beautiful.", image: "assets/images/IMG_3160.JPG.jpeg" },
+    { title: "Where Tradition Meets Trend", description: "Contemporary fashion inspired by timeless Indian elegance.", image: "assets/images/IMG_3161.JPG.jpeg" },
+    { title: "Timeless Looks, Modern You", description: "Classic charm with a modern touch.", image: "assets/images/IMG_3162.JPG.jpeg" },
+    { title: "Everyday, But Effortless", description: "Comfortable styles made for your everyday moments.", image: "assets/images/IMG_3163.JPG.jpeg" },
+    { title: "Wear Your Confidence", description: "Styles that let your personality shine.", image: "assets/images/IMG_3174.JPG.jpeg" },
+    { title: "Your Style. Your Story.", description: "Express yourself with fashion that feels uniquely you.", image: "assets/images/IMG_3186.JPG.jpeg" },
+    { title: "Find Your Likshora Look", description: "Discover styles made to become your new favourites.", image: "assets/images/IMG_3197.JPG.jpeg" }
   ];
 
   function initHeroSlider(slidesData, defaultContent) {
@@ -331,11 +331,7 @@
     const dotsWrap = document.getElementById("heroDots");
     if (!slides.length || !dotsWrap) return;
 
-    const hasCustomSlides = slidesData && Array.isArray(slidesData) && slidesData.length > 0 && !slidesData.some(function(s) {
-      const url = s.image || s.image_url || "";
-      return url.includes("model-photo-");
-    });
-    const activeSlidesData = hasCustomSlides ? slidesData : DEFAULT_HERO_SLIDES;
+    const activeSlidesData = DEFAULT_HERO_SLIDES;
 
     if (heroSliderTimer) {
       clearInterval(heroSliderTimer);
