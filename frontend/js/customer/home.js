@@ -313,25 +313,22 @@
     document.getElementById("drawerOverlay").classList.remove("open");
   }
 
+
+
   let heroSliderTimer = null;
 
   const DEFAULT_HERO_SLIDES = [
-    { title: "Welcome to Likshora", description: "Where elegance meets effortless style.", image: "assets/images/IMG_3122.JPG.jpeg" },
-    { title: "Elegance, Made for You", description: "Timeless styles designed to make every moment beautiful.", image: "assets/images/IMG_3160.JPG.jpeg" },
-    { title: "Where Tradition Meets Trend", description: "Contemporary fashion inspired by timeless Indian elegance.", image: "assets/images/IMG_3161.JPG.jpeg" },
-    { title: "Timeless Looks, Modern You", description: "Classic charm with a modern touch.", image: "assets/images/IMG_3162.JPG.jpeg" },
-    { title: "Everyday, But Effortless", description: "Comfortable styles made for your everyday moments.", image: "assets/images/IMG_3163.JPG.jpeg" },
-    { title: "Wear Your Confidence", description: "Styles that let your personality shine.", image: "assets/images/IMG_3174.JPG.jpeg" },
-    { title: "Your Style. Your Story.", description: "Express yourself with fashion that feels uniquely you.", image: "assets/images/IMG_3186.JPG.jpeg" },
-    { title: "Find Your Likshora Look", description: "Discover styles made to become your new favourites.", image: "assets/images/IMG_3197.JPG.jpeg" }
+    { title: "Welcome to Likshora", description: "Where elegance meets effortless style.", image: "assets/images/hero-slide-1.jpg" },
+    { title: "Elegance, Made for You", description: "Timeless styles designed to make every moment beautiful.", image: "assets/images/hero-slide-2.jpg" },
+    { title: "Where Tradition Meets Trend", description: "Contemporary fashion inspired by timeless Indian elegance.", image: "assets/images/hero-slide-3.jpg" },
+    { title: "Timeless Looks, Modern You", description: "Classic charm with a modern touch.", image: "assets/images/hero-slide-4.jpg" },
+    { title: "Everyday, But Effortless", description: "Comfortable styles made for your everyday moments.", image: "assets/images/hero-slide-5.jpg" }
   ];
 
-  function initHeroSlider(slidesData, defaultContent) {
+  function initHeroSlider() {
     const slides = Array.from(document.querySelectorAll(".hero-slide"));
     const dotsWrap = document.getElementById("heroDots");
     if (!slides.length || !dotsWrap) return;
-
-    const activeSlidesData = DEFAULT_HERO_SLIDES;
 
     if (heroSliderTimer) {
       clearInterval(heroSliderTimer);
@@ -353,15 +350,13 @@
       const heroH1 = document.querySelector(".hero-content h1");
       const heroSub = document.querySelector(".hero-content .hero-sub");
       const heroCta = document.querySelector(".hero-content .btn-primary");
-      const currentSlide = activeSlidesData[i] || DEFAULT_HERO_SLIDES[i] || DEFAULT_HERO_SLIDES[0];
+      const currentSlide = DEFAULT_HERO_SLIDES[i] || DEFAULT_HERO_SLIDES[0];
 
       if (heroH1) {
-        const slideTitle = currentSlide.title || currentSlide.heading || "Welcome to Likshora";
-        heroH1.innerHTML = window.Formatters ? window.Formatters.escapeHTML(slideTitle) : slideTitle;
+        heroH1.innerHTML = window.Formatters ? window.Formatters.escapeHTML(currentSlide.title) : currentSlide.title;
       }
       if (heroSub) {
-        const slideSub = currentSlide.description || currentSlide.caption || currentSlide.subtitle || "Where elegance meets effortless style.";
-        heroSub.textContent = slideSub;
+        heroSub.textContent = currentSlide.description;
       }
       if (heroCta) {
         heroCta.textContent = "Shop the edit";
@@ -378,11 +373,6 @@
       if (dots[index]) dots[index].classList.add("active");
       updateHeroOverlay(index);
     }
-
-    const prevBtn = document.getElementById("heroPrev");
-    const nextBtn = document.getElementById("heroNext");
-    if (prevBtn) prevBtn.onclick = function() { goTo(index - 1); };
-    if (nextBtn) nextBtn.onclick = function() { goTo(index + 1); };
 
     updateHeroOverlay(0);
     heroSliderTimer = setInterval(function() { goTo(index + 1); }, 4500);
@@ -458,44 +448,6 @@
     }
     if (announceWrap) {
       announceWrap.style.display = siteContent.announcementActive === false ? "none" : "";
-    }
-
-    // 2. Global Hero Headline, Subtitle, CTA Fallbacks
-    const heroH1 = document.querySelector(".hero-content h1");
-    const heroSub = document.querySelector(".hero-content .hero-sub");
-    const heroCta = document.querySelector(".hero-content .btn-primary");
-
-    if (heroCta && siteContent.heroCtaText) {
-      heroCta.textContent = siteContent.heroCtaText;
-    }
-
-    // 3. Hero Slides
-    const hasCustomSlides = siteContent.heroSlides && Array.isArray(siteContent.heroSlides) && siteContent.heroSlides.length > 0 && !siteContent.heroSlides.some(function(s) {
-      const url = s.image || s.image_url || "";
-      return url.includes("model-photo-");
-    });
-    const slidesToUse = hasCustomSlides ? siteContent.heroSlides : DEFAULT_HERO_SLIDES;
-
-    const heroSlidesWrap = document.getElementById("heroSlides");
-    if (heroSlidesWrap) {
-      heroSlidesWrap.innerHTML = slidesToUse.map(function(slide, idx) {
-        let src = slide.image || slide.image_url;
-        src = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(src, false) : src;
-        const slideTitle = slide.title || slide.heading || slide.caption || '';
-        return `
-          <div class="hero-slide ${idx === 0 ? 'active' : ''}">
-            <img src="${src}" alt="${window.Formatters ? window.Formatters.escapeHTML(slideTitle) : slideTitle}">
-          </div>
-        `;
-      }).join("");
-
-      const dotsWrap = document.getElementById("heroDots");
-      if (dotsWrap) {
-        dotsWrap.innerHTML = slidesToUse.map(function(_, idx) {
-          return `<button class="hero-dot ${idx === 0 ? 'active' : ''}" data-slide="${idx}"></button>`;
-        }).join("");
-      }
-      initHeroSlider(slidesToUse, siteContent);
     }
 
     // 6. Section Titles (Categories, Best Collection, New Arrivals)
