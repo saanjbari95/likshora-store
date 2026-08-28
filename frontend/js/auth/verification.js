@@ -138,39 +138,16 @@
     });
   }
 
-  async function checkEmailVerificationCallback() {
-    const hash = window.location.hash || "";
-    const search = window.location.search || "";
-    const params = new URLSearchParams(search || (hash.startsWith("#") ? hash.substring(1) : hash));
-
-    const accessToken = params.get("access_token") || params.get("token");
-    const type = params.get("type");
-    const verified = params.get("verified");
-
-    if (accessToken || verified === "true" || type === "signup" || type === "email_verification" || type === "recovery") {
-      if (window.Toast) {
-        window.Toast.show("Email verification successful! Redirecting to login...");
-      }
-
-      if (accessToken && window.AuthAPI && window.AuthAPI.verifyEmail) {
-        try {
-          await window.AuthAPI.verifyEmail(accessToken);
-        } catch (e) {}
-      }
-
-      setTimeout(function() {
-        if (type === "recovery" || type === "recovery_password") {
-          window.location.href = "reset-password.html" + search;
-        } else {
-          window.location.href = "login.html?verified=true";
-        }
-      }, 1500);
-    }
-  }
-
   document.addEventListener("DOMContentLoaded", function() {
-    checkEmailVerificationCallback();
-    initOtpDigits();
-    initVerificationForm();
+    const search = window.location.search || "";
+    const hash = window.location.hash || "";
+    const params = new URLSearchParams(search || (hash.startsWith("#") ? hash.substring(1) : hash));
+    const type = params.get("type");
+
+    if (type === "recovery" || type === "recovery_password") {
+      window.location.href = "reset-password.html" + search;
+    } else {
+      window.location.href = "login.html";
+    }
   });
 })();

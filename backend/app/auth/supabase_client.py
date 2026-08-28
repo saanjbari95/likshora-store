@@ -117,6 +117,31 @@ class SupabaseAuthClient:
             current_app.logger.error(f"Supabase signup network failure: {str(exc)}")
             raise APIException("Authentication server connection failed", status_code=503, code="SERVICE_UNAVAILABLE")
 
+    def _confirm_user_by_email(self, email: str) -> bool:
+        """Auto-confirm user email using service role key if available."""
+        if not self.supabase_service_role_key or not self.supabase_url:
+            return False
+        try:
+            url = f"{self.supabase_url.rstrip('/')}/auth/v1/admin/users"
+            headers = {
+                "apikey": self.supabase_service_role_key,
+                "Authorization": f"Bearer {self.supabase_service_role_key}",
+                "Content-Type": "application/json",
+            }
+            res = requests.get(url, headers=headers, timeout=10, verify=self.verify_ssl)
+            if res.status_code == 200:
+                users_data = res.json()
+                users_list = users_data.get("users") if isinstance(users_data, dict) else (users_data if isinstance(users_data, list) else [])
+                target_user = next((u for u in users_list if isinstance(u, dict) and u.get("email", "").lower() == email.lower()), None)
+                if target_user and target_user.get("id"):
+                    user_id = target_user["id"]
+                    update_url = f"{self.supabase_url.rstrip('/')}/auth/v1/admin/users/{user_id}"
+                    update_res = requests.put(update_url, json={"email_confirm": True}, headers=headers, timeout=10, verify=self.verify_ssl)
+                    return update_res.status_code < 400
+        except Exception as exc:
+            current_app.logger.warning(f"Failed to auto-confirm user email via admin API: {exc}")
+        return False
+
     def login(self, email: str, password: str) -> dict:
         """Authenticate user credentials via Supabase Auth API."""
         if not self.supabase_url or not self.supabase_anon_key:
@@ -140,7 +165,13 @@ class SupabaseAuthClient:
                 err_code_str = str(data.get("error_code") or data.get("error") or "").lower()
 
                 if "confirm" in msg.lower() or "unconfirmed" in msg.lower() or "email_not_confirmed" in err_code_str:
-                    raise APIException("Please verify your email before logging in", status_code=401, code="EMAIL_NOT_VERIFIED")
+                    # Attempt auto-confirm and retry login once
+                    if self._confirm_user_by_email(email):
+                        retry_res = requests.post(url, json=payload, headers=self._get_headers(), timeout=10, verify=self.verify_ssl)
+                        retry_data = retry_res.json()
+                        if retry_res.status_code < 400:
+                            return retry_data
+                    raise APIException("Invalid email address or password", status_code=401, code="INVALID_CREDENTIALS")
                 elif "invalid" in msg.lower() or "credentials" in msg.lower() or "grant" in err_code_str:
                     raise APIException("Invalid email address or password", status_code=401, code="INVALID_CREDENTIALS")
                 raise APIException(msg, status_code=401, code="INVALID_CREDENTIALS")

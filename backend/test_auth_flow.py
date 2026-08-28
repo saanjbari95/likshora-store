@@ -87,37 +87,18 @@ def run_tests():
     assert res.json()["error"]["code"] == "VALIDATION_ERROR"
     print("-> TEST E PASSED!")
 
-    # TEST F: Login before email verification
-    print(f"\n6. TEST F: Login before email verification ({test_email})...")
+    # TEST F: Immediate Login right after account creation (No email verification step)
+    print(f"\n6. TEST F: Immediate Login after Create Account ({test_email})...")
     res = requests.post(f"{BASE_URL}/auth/login", json={
         "email": test_email,
         "password": test_password
     })
     print(f"Status: {res.status_code}")
     print(f"Body: {res.json()}")
-    assert res.status_code == 401
-    assert res.json()["error"]["code"] in ["EMAIL_NOT_VERIFIED", "INVALID_CREDENTIALS"]
-    print("-> TEST F (Unverified login blocked) PASSED!")
-
-    # Confirm email via Supabase Admin API for login test
-    print("\nConfirming email via Supabase Admin API for verified login test...")
-    key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNhcmViYWJ3dmxmcGFrb2VkZW5zIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4Njg5NjQyNCwiZXhwIjoyMTAyNDcyNDI0fQ.fW3jjaMj56IPjCx0ZTP3GXhd17xSWz2Ga7KHCObr6L8"
-    headers = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-    confirm_res = requests.put(f"https://sarebabwvlfpakoedens.supabase.co/auth/v1/admin/users/{created_user_id}", json={"email_confirm": True}, headers=headers, verify=False)
-    print("Confirm status:", confirm_res.status_code)
-
-    # TEST G: Successful login after verification
-    print(f"\n7. TEST G: Login with verified account ({test_email})...")
-    res = requests.post(f"{BASE_URL}/auth/login", json={
-        "email": test_email,
-        "password": test_password
-    })
-    print(f"Status: {res.status_code}")
-    print(f"Body: {res.json()}")
-    assert res.status_code == 200
+    assert res.status_code == 200, f"Expected 200, got {res.status_code}"
     assert res.json().get("success") is True
     assert "access_token" in res.json()["data"]
-    print("-> TEST G PASSED!")
+    print("-> TEST F (Immediate direct login without email verification) PASSED!")
 
     # TEST H: Wrong password login
     print(f"\n8. TEST H: Login with wrong password ({test_email})...")

@@ -58,77 +58,13 @@
     });
   }
 
-  function showResendVerificationUI(form, targetEmail, customMsg) {
-    if (!form) return;
-    let container = form.querySelector(".unverified-notice-container");
-    if (!container) {
-      container = document.createElement("div");
-      container.className = "unverified-notice-container";
-      container.style.cssText = "margin-top: 1.2em; padding: 1em; background: rgba(184, 80, 66, 0.08); border: 1px solid var(--rust, #b85042); border-radius: 8px; text-align: center;";
-      form.appendChild(container);
-    }
-
-    const msgToDisplay = customMsg || "Please verify your email before logging in.";
-    const safeEmail = window.Formatters ? window.Formatters.escapeHTML(targetEmail) : targetEmail;
-    container.innerHTML = `
-      <p style="margin: 0 0 0.6em; font-size: 0.86rem; color: var(--rust, #b85042); font-weight: 500;">
-        ${window.Formatters ? window.Formatters.escapeHTML(msgToDisplay) : msgToDisplay}
-      </p>
-      <p style="margin: 0 0 0.8em; font-size: 0.8rem; color: var(--ink-soft, #555);">
-        Verification email sent to <strong>${safeEmail}</strong>
-      </p>
-      <button type="button" class="btn-resend-verification btn btn-secondary btn-sm" style="padding: 0.4em 1em; font-size: 0.82rem; cursor: pointer;">
-        Resend Verification Email
-      </button>
-    `;
-
-    const resendBtn = container.querySelector(".btn-resend-verification");
-    if (resendBtn) {
-      resendBtn.onclick = async function() {
-        resendBtn.disabled = true;
-        resendBtn.textContent = "Sending...";
-        try {
-          const res = await window.AuthAPI.resendVerification(targetEmail);
-          if (res && res.success) {
-            const successMsg = (res.data && res.data.message) || res.message || `Verification email has been sent again to ${targetEmail}.`;
-            if (window.Toast) window.Toast.show(successMsg);
-            const noticeP = container.querySelector("p");
-            if (noticeP) noticeP.textContent = successMsg;
-          } else {
-            const normalizeFn = window.normalizeAuthError || (window.Helpers && window.Helpers.normalizeError);
-            const rawErr = res ? (res.error !== undefined && res.error !== null ? res.error : res.message) : null;
-            const errMsg = String(normalizeFn ? normalizeFn(rawErr, "Failed to resend verification email.") : "Failed to resend verification email.");
-            if (window.Toast) window.Toast.show(errMsg);
-          }
-        } catch (err) {
-          const normalizeFn = window.normalizeAuthError || (window.Helpers && window.Helpers.normalizeError);
-          const errMsg = String(normalizeFn ? normalizeFn(err, "Failed to resend verification email.") : "Failed to resend verification email.");
-          if (window.Toast) window.Toast.show(errMsg);
-        } finally {
-          resendBtn.disabled = false;
-          resendBtn.textContent = "Resend Verification Email";
-        }
-      };
-    }
-  }
-
   function checkUrlParams() {
     const params = new URLSearchParams(window.location.search);
     const registeredEmail = params.get("registered_email");
-    const isUnverified = params.get("unverified") === "true";
-    const isVerified = params.get("verified") === "true";
 
     const emailEl = document.querySelector("#loginEmail, input[type='email']");
     if (registeredEmail && emailEl) {
       emailEl.value = registeredEmail;
-    }
-
-    const form = document.querySelector("#loginFormEmail, #loginForm");
-    if (isUnverified && registeredEmail && form) {
-      showResendVerificationUI(form, registeredEmail, "Account created successfully. Please check your email and verify your account before logging in.");
-      if (window.Toast) window.Toast.show(`Verification email sent to ${registeredEmail}. Please verify before logging in.`);
-    } else if (isVerified) {
-      if (window.Toast) window.Toast.show("Email verified successfully! You can now log in.");
     }
   }
 
@@ -177,26 +113,9 @@
             const normalizeFn = window.normalizeAuthError || (window.Helpers && window.Helpers.normalizeError);
             const rawErr = res ? (res.error !== undefined && res.error !== null ? res.error : res.message) : null;
             const errMsg = String(normalizeFn ? normalizeFn(rawErr, "Invalid email address or password.") : "Invalid email address or password.");
-            const lowerMsg = errMsg.toLowerCase();
-            const isUnverified = res.status === 401 && (
-              lowerMsg.includes("verify") ||
-              lowerMsg.includes("confirm") ||
-              lowerMsg.includes("unconfirmed") ||
-              (res.data && res.data.code === "EMAIL_NOT_VERIFIED")
-            );
-
-            if (isUnverified) {
-              if (emailEl) emailEl.classList.add("input-error");
-              const showMsg = "Please verify your email before logging in.";
-              if (window.Toast) window.Toast.show(showMsg);
-              showResendVerificationUI(form, email, showMsg);
-            } else {
-              if (emailEl) emailEl.classList.add("input-error");
-              if (pwdEl) pwdEl.classList.add("input-error");
-              const noticeContainer = form.querySelector(".unverified-notice-container");
-              if (noticeContainer) noticeContainer.remove();
-              if (window.Toast) window.Toast.show(errMsg);
-            }
+            if (emailEl) emailEl.classList.add("input-error");
+            if (pwdEl) pwdEl.classList.add("input-error");
+            if (window.Toast) window.Toast.show(errMsg);
             return;
           }
 

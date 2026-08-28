@@ -162,14 +162,7 @@
         }
 
         if (!pwdEl) {
-          const pendingUser = { name, email, phone };
-          if (window.StorageUtils) {
-            window.StorageUtils.writeJSON(PENDING_SIGNUP_KEY, pendingUser);
-          }
-          if (window.Toast) window.Toast.show("Proceeding to verification...");
-          setTimeout(function() {
-            window.location.href = getAuthRedirectPath("email-verification.html");
-          }, 500);
+          if (window.Toast) window.Toast.show("Please enter a password.");
           return;
         }
 

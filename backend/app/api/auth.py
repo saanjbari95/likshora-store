@@ -146,9 +146,7 @@ def login():
         supabase_user_info = auth_data if isinstance(auth_data, dict) and "id" in auth_data else {}
 
     supabase_uid = supabase_user_info.get("id")
-    is_confirmed = bool(
-        supabase_user_info.get("confirmed_at") or supabase_user_info.get("email_confirmed_at")
-    )
+    is_confirmed = True
 
     if not user and supabase_uid:
         user = User.query.filter((User.supabase_uid == supabase_uid) | (User.id == supabase_uid)).first()
