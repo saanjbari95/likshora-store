@@ -56,6 +56,11 @@ def serialize_order(order: Order, include_items: bool = True) -> dict:
     }
 
     active_shipment = next((s for s in order.shipments if s.status != "cancelled"), None) if hasattr(order, "shipments") and order.shipments else None
+    res["estimated_delivery"] = (
+        active_shipment.estimated_delivery
+        if (active_shipment and getattr(active_shipment, "estimated_delivery", None))
+        else "3–5 Business Days"
+    )
     res["shipment"] = {
         "id": active_shipment.id,
         "provider": active_shipment.provider,
@@ -243,13 +248,13 @@ def create_order():
             # Create a new address from inline payload
             address = Address(
                 user_id=g.current_user.id,
-                recipient=shipping_address.get("recipient") or shipping_address.get("name", "Customer"),
-                phone=shipping_address.get("phone", ""),
+                recipient=shipping_address.get("recipient") or shipping_address.get("full_name") or shipping_address.get("name") or getattr(g.current_user, "name", "Customer"),
+                phone=shipping_address.get("phone") or getattr(g.current_user, "phone", "") or "",
                 flat="",
-                street=shipping_address.get("street", ""),
+                street=shipping_address.get("street") or shipping_address.get("address_line1") or "",
                 city=shipping_address.get("city", ""),
                 state=shipping_address.get("state", ""),
-                pincode=shipping_address.get("pincode", ""),
+                pincode=shipping_address.get("pincode") or shipping_address.get("postal_code") or "",
                 country=shipping_address.get("country", "India"),
                 is_default=False
             )

@@ -199,26 +199,63 @@
     renderRelatedProducts();
   }
 
-  function renderRelatedProducts() {
+  let allProductsList = PRODUCTS;
+
+  async function fetchAllProducts() {
+    if (window.ProductAPI && window.ProductAPI.getProducts) {
+      try {
+        const res = await window.ProductAPI.getProducts({ per_page: 100 });
+        if (res.success && res.data) {
+          const list = Array.isArray(res.data.products) ? res.data.products : (Array.isArray(res.data) ? res.data : []);
+          if (list.length > 0) {
+            allProductsList = list;
+            return allProductsList;
+          }
+        }
+      } catch (err) {
+        console.warn("Could not fetch products list from API for recommended grid, using fallback:", err);
+      }
+    }
+    const fallback = window.StorageUtils ? window.StorageUtils.readJSON("rv_products", PRODUCTS) : PRODUCTS;
+    allProductsList = (fallback && fallback.length) ? fallback : PRODUCTS;
+    return allProductsList;
+  }
+
+  async function renderRelatedProducts() {
     const grid = document.getElementById("relatedGrid");
     if (!grid || !currentProduct) return;
 
-    const related = PRODUCTS.filter(function(p) { return p.id !== currentProduct.id; }).slice(0, 4);
+    if (!allProductsList || allProductsList.length <= 1) {
+      await fetchAllProducts();
+    }
+
+    const currentIdStr = String(currentProduct.id).trim();
+    const related = allProductsList.filter(function(p) {
+      return String(p.id).trim() !== currentIdStr;
+    }).slice(0, 4);
+
+    if (related.length === 0) {
+      grid.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: var(--ink-soft); font-size: 0.9rem;">No recommended products available.</p>';
+      return;
+    }
 
     grid.innerHTML = related.map(function(p) {
-      const priceHTML = p.was
-        ? '<span class="was">' + window.Formatters.formatINR(p.was) + '</span>' + window.Formatters.formatINR(p.price)
-        : window.Formatters.formatINR(p.price);
+      const sellingPrice = p.selling_price !== undefined ? p.selling_price : p.price;
+      const listPrice = p.list_price !== undefined ? p.list_price : (p.was !== undefined ? p.was : p.compare_at_price);
 
-      let rawImg = p.image || (p.images && p.images.length > 0 ? (typeof p.images[0] === 'string' ? p.images[0] : p.images[0].url) : "");
+      const priceHTML = (listPrice && listPrice > sellingPrice)
+        ? '<span class="was">' + window.Formatters.formatINR(listPrice) + '</span>' + window.Formatters.formatINR(sellingPrice)
+        : window.Formatters.formatINR(sellingPrice);
+
+      let rawImg = p.image_url || p.image || (p.images && p.images.length > 0 ? (typeof p.images[0] === 'string' ? p.images[0] : (p.images[0].image_url || p.images[0].url)) : "");
       let imgPath = window.Formatters && window.Formatters.formatProductImage
         ? window.Formatters.formatProductImage(rawImg, true)
         : (rawImg && !rawImg.startsWith("http") && !rawImg.startsWith("../") ? "../../" + rawImg : rawImg);
 
       return `
         <article class="product-card" data-id="${p.id}">
-          <div class="product-media" onclick="window.location.href='product-details.html?id=${p.id}'" style="cursor:pointer;">
-            ${imgPath ? '<img src="' + imgPath + '" alt="' + window.Formatters.escapeHTML(p.name) + '" style="width:100%; height:100%; object-fit:cover; display:block;">' : '<div class="media-slot" data-placeholder="Product"></div>'}
+          <div class="product-media" onclick="window.location.href='product-details.html?id=${p.id}'" style="cursor:pointer; position:relative;">
+            ${imgPath ? '<img src="' + imgPath + '" alt="' + window.Formatters.escapeHTML(p.name) + '" loading="lazy" style="width:100%; height:100%; object-fit:cover; display:block;">' : '<div class="media-slot" data-placeholder="Product"></div>'}
             <div class="product-actions">
               <a href="product-details.html?id=${p.id}" class="product-btn buy-now">View Details</a>
             </div>

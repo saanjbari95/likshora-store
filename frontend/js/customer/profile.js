@@ -355,6 +355,8 @@
         itemsHTML = `<p style="font-size:.88rem; color:var(--ink-soft); margin:0;">Order details saved successfully.</p>`;
       }
 
+      const estDelivery = order.estimated_delivery || order.estimatedDelivery || "3–5 Business Days";
+
       return `
         <div class="checkout-section-box" style="margin-bottom:1.4em; border:1px solid var(--stone); border-radius:var(--radius-sm); padding:1.2em; background:var(--white); box-shadow:0 2px 10px rgba(52,11,16,0.04);">
           <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--sand-deep); padding-bottom:.8em; margin-bottom:.8em; flex-wrap:wrap; gap:.5em;">
@@ -374,7 +376,7 @@
 
           <div style="display:flex; justify-content:space-between; align-items:center; margin-top:.8em; padding-top:.6em; border-top:1px solid var(--sand-deep); flex-wrap:wrap; gap:.6em;">
             <div style="font-size:.82rem; color:var(--ink-soft);">
-              Payment Method: <strong style="color:var(--ink);">${paymentLabel}</strong>
+              Payment Method: <strong style="color:var(--ink);">${paymentLabel}</strong> &bull; Est. Delivery: <strong style="color:var(--ink);">${window.Formatters ? window.Formatters.escapeHTML(estDelivery) : estDelivery}</strong>
             </div>
             <div>
               <a href="../customer/order-tracking.html?order=${orderNum}" class="btn btn-outline" style="padding:.35em .9em; font-size:.82rem;">Track Package &rarr;</a>

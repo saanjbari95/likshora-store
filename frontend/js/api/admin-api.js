@@ -114,6 +114,10 @@ window.AdminAPI = (function() {
       return await window.APIClient.get("/admin/orders", params);
     },
 
+    getAdminOrderById: async function(orderId) {
+      return await window.APIClient.get(`/admin/orders/${orderId}`);
+    },
+
     getAdminPayments: async function(params = {}) {
       return await window.APIClient.get("/admin/payments", params);
     },

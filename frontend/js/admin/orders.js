@@ -145,7 +145,18 @@
     if (!orderId) return;
 
     let order = null;
-    if (window.AdminAPI && window.AdminAPI.getAdminOrders) {
+    if (window.AdminAPI && window.AdminAPI.getAdminOrderById) {
+      try {
+        const res = await window.AdminAPI.getAdminOrderById(orderId);
+        if (res.success && res.data) {
+          order = res.data.order || res.data;
+        }
+      } catch (err) {
+        console.warn("Could not fetch order detail from getAdminOrderById API:", err);
+      }
+    }
+
+    if (!order && window.AdminAPI && window.AdminAPI.getAdminOrders) {
       try {
         const res = await window.AdminAPI.getAdminOrders();
         if (res.success && res.data) {
