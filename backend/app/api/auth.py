@@ -248,13 +248,10 @@ def reset_password():
 @api_v1.route("/auth/resend-verification", methods=["POST"])
 @limiter.limit("5 per minute")
 def resend_verification():
-    """Resend email verification link via Supabase Auth."""
-    data = request.get_json() or {}
-    email = validate_email_format(data.get("email"))
-    res = supabase_auth.resend_verification(email)
+    """Resend verification endpoint stub."""
     return jsonify({
         "success": True,
-        "message": res.get("message") or f"Verification email has been sent again to {email}."
+        "message": "Email verification is not required."
     }), 200
 
 

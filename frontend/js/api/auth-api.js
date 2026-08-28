@@ -38,12 +38,11 @@ window.AuthAPI = (function() {
     },
 
     resendVerification: async function(email) {
-      return await window.APIClient.post("/auth/resend-verification", { email: email });
+      return { success: true, message: "Email verification is not required." };
     },
 
     verifyEmail: async function(otpCode) {
-      // Supabase Email verification is done via email confirmation link
-      return window.APIClient.response(true, { message: "Email verification processed" }, null, 200);
+      return { success: true, message: "Email verification is not required." };
     },
 
     resetPassword: async function(payload) {

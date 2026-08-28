@@ -219,20 +219,15 @@ def test_login_logging_on_authentication(client, app, monkeypatch):
         assert log_entry.success is True
 
 
-def test_resend_verification_endpoint(client, monkeypatch):
-    """Test resend verification email endpoint."""
-    def mock_resend(email):
-        return {"message": f"Verification email has been sent again to {email}."}
-
-    monkeypatch.setattr("app.api.auth.supabase_auth.resend_verification", mock_resend)
-
+def test_resend_verification_endpoint(client):
+    """Test resend verification endpoint stub."""
     response = client.post(
         "/api/v1/auth/resend-verification",
         json={"email": "resendtest@example.com"}
     )
     assert response.status_code == 200
     assert response.json["success"] is True
-    assert "sent again" in response.json["message"]
+    assert "not required" in response.json["message"]
 
 
 def test_update_password_endpoint(client, monkeypatch):
