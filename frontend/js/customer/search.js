@@ -4,21 +4,14 @@
    ========================================================= */
 
 (function() {
-  const DEFAULT_EXTENDED_PRODUCTS = [
-    { id: "AK01", name: "Rust Bell-Sleeve Printed Kurti", price: 2299, was: 2799, category: "kurtis", rating: 4.8, reviews: 34, image: "../../assets/images/products/product-kurti-1.jpg" },
-    { id: "AK02", name: "Maroon Paisley Kurti — Desi Edit", price: 2599, was: null, category: "kurtis", rating: 4.9, reviews: 42, image: "../../assets/images/products/product-kurti-2.jpg" },
-    { id: "SK01", name: "Black Printed Cami Kurti", price: 1499, was: null, category: "kurtis", rating: 4.6, reviews: 18, image: "../../assets/images/products/product-kurti-3.jpg" },
-    { id: "SK02", name: "Black Bell-Sleeve V-Neck Kurti", price: 1699, was: 1999, category: "kurtis", rating: 4.7, reviews: 29, image: "../../assets/images/products/product-kurti-4.jpg" },
-    { id: "KS01", name: "Aria Premium Long Kurti — Black Gold", price: 2899, was: null, category: "sets", rating: 5.0, reviews: 56, image: "../../assets/images/products/product-kurti-5.jpg" },
-    { id: "KS02", name: "Rust Bell-Sleeve Printed Kurti — Wine", price: 3299, was: 3799, category: "sets", rating: 4.9, reviews: 23, image: "../../assets/images/products/product-kurti-1.jpg" },
-    { id: "CK01", name: "Maroon Paisley Kurti — Blush Trim", price: 1399, was: null, category: "coords", rating: 4.5, reviews: 14, image: "../../assets/images/products/product-kurti-2.jpg" },
-    { id: "CK02", name: "Aria Premium Long Kurti — Teal Yoke", price: 1899, was: null, category: "coords", rating: 4.8, reviews: 38, image: "../../assets/images/products/product-kurti-5.jpg" }
-  ];
+  const DEFAULT_EXTENDED_PRODUCTS = (window.RV_CONFIG && Array.isArray(window.RV_CONFIG.DEFAULT_PRODUCTS)) ? window.RV_CONFIG.DEFAULT_PRODUCTS : [];
 
-  const PRODUCTS = window.StorageUtils ? window.StorageUtils.readJSON(
+  const storedProdSearch = window.StorageUtils ? window.StorageUtils.readJSON(
     window.RV_CONFIG.STORAGE_KEYS.PRODUCTS,
     DEFAULT_EXTENDED_PRODUCTS
   ) : DEFAULT_EXTENDED_PRODUCTS;
+
+  const PRODUCTS = (Array.isArray(storedProdSearch) && storedProdSearch.length === 5) ? storedProdSearch : DEFAULT_EXTENDED_PRODUCTS;
 
   let currentPage = 1;
   const itemsPerPage = 8;
@@ -96,7 +89,7 @@
     }
 
     let matches = (liveSearchProducts || PRODUCTS).filter(function(p) {
-      const matchQuery = !query || (p.name && p.name.toLowerCase().includes(query));
+      const matchQuery = !query || (p.name && p.name.toLowerCase().includes(query)) || (p.description && p.description.toLowerCase().includes(query)) || (p.tags && p.tags.toLowerCase().includes(query));
       const matchCat = categoryFilter === "all" || (p.category && p.category === categoryFilter);
       return matchQuery && matchCat;
     });

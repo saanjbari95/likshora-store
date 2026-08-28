@@ -4,10 +4,10 @@
    ========================================================= */
 
 (function() {
-  const DEFAULT_EXTENDED_PRODUCTS = [];
+  const DEFAULT_EXTENDED_PRODUCTS = (window.RV_CONFIG && Array.isArray(window.RV_CONFIG.DEFAULT_PRODUCTS)) ? window.RV_CONFIG.DEFAULT_PRODUCTS : [];
 
   const storedProdList = window.StorageUtils ? window.StorageUtils.readJSON("rv_products", DEFAULT_EXTENDED_PRODUCTS) : DEFAULT_EXTENDED_PRODUCTS;
-  const PRODUCTS = (storedProdList && storedProdList.length) ? storedProdList : DEFAULT_EXTENDED_PRODUCTS;
+  const PRODUCTS = (storedProdList && storedProdList.length === 5) ? storedProdList : DEFAULT_EXTENDED_PRODUCTS;
 
   let selectedSize = "M";
   let selectedQty = 1;
@@ -19,7 +19,7 @@
 
   function getProductIdFromURL() {
     const params = new URLSearchParams(window.location.search);
-    return params.get("id") || "AK01";
+    return params.get("id") || "CWPTK01";
   }
 
   async function loadProductDetails() {

@@ -70,7 +70,10 @@
         }
       }
       const fallbackProducts = window.StorageUtils ? window.StorageUtils.readJSON(window.RV_CONFIG.STORAGE_KEYS.PRODUCTS, []) : [];
-      liveProducts = Array.isArray(fallbackProducts) ? fallbackProducts : [];
+      liveProducts = (Array.isArray(fallbackProducts) && fallbackProducts.length === 5) ? fallbackProducts : (window.RV_CONFIG ? window.RV_CONFIG.DEFAULT_PRODUCTS : []);
+      if (window.StorageUtils && liveProducts.length === 5) {
+        window.StorageUtils.writeJSON(window.RV_CONFIG.STORAGE_KEYS.PRODUCTS, liveProducts);
+      }
       return liveProducts;
     })();
 
@@ -94,7 +97,7 @@
     let rawImg = p.image_url || p.image || (p.images && p.images.length > 0 ? (typeof p.images[0] === 'string' ? p.images[0] : (p.images[0].image_url || p.images[0].url)) : "");
     let imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawImg, false) : rawImg;
 
-    const fallbackImgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/products/product-kurti-1.jpg", false) : "assets/images/products/product-kurti-1.jpg";
+    const fallbackImgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/products/cream-white-paisley-kurti-1.png", false) : "assets/images/products/cream-white-paisley-kurti-1.png";
 
     const mediaHTML = imgPath
       ? '<img src="' + imgPath + '" alt="' + window.Formatters.escapeHTML(p.name) + '" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=\'' + fallbackImgPath + '\';">'
@@ -116,7 +119,7 @@
         <h3 class="product-name" onclick="window.location.href='pages/customer/product-details.html?id=${pId}'" style="cursor:pointer;">${window.Formatters.escapeHTML(p.name)}</h3>
         <p class="product-price">${priceHTML}</p>
         <div class="product-rating">
-          <span>★</span> <span>${p.rating !== undefined && p.rating !== null ? p.rating : "4.8"}</span> <span style="color:var(--ink-soft); font-weight:normal;">(${p.reviews || "24"})</span>
+          <span>★</span> <span>${p.rating !== undefined && p.rating !== null ? p.rating : "4.9"}</span> <span style="color:var(--ink-soft); font-weight:normal;">(${p.reviews || "24"})</span>
         </div>
 
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:.5em; margin-top:.8em;">
@@ -135,9 +138,8 @@
       await fetchProductsFromAPI();
     }
 
-    const filtered = activeCategory === "all"
-      ? liveProducts
-      : liveProducts.filter(function(p) { return p.category === activeCategory || (p.category_rel && p.category_rel.slug === activeCategory); });
+    const categoryMatches = liveProducts.filter(function(p) { return p.category === activeCategory || (p.category_rel && p.category_rel.slug === activeCategory); });
+    const filtered = activeCategory === "all" ? liveProducts : (categoryMatches.length > 0 ? categoryMatches : liveProducts);
 
     if (filtered.length === 0) {
       grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 3em 1em; color: var(--text-soft); font-family: var(--font-body);"><p style="font-size: 1.1rem;">No products available in this category.</p></div>';
@@ -304,10 +306,27 @@
 
   let heroSliderTimer = null;
 
+  const DEFAULT_HERO_SLIDES = [
+    { title: "Welcome to Likshora", description: "Where elegance meets effortless style.", image: "assets/images/banners/IMG_3170.JPG.jpeg" },
+    { title: "Elegance, Made for You", description: "Timeless styles designed to make every moment beautiful.", image: "assets/images/banners/IMG_3183.JPG.jpeg" },
+    { title: "Where Tradition Meets Trend", description: "Contemporary fashion inspired by timeless Indian elegance.", image: "assets/images/banners/IMG_3189.JPG.jpeg" },
+    { title: "Timeless Looks, Modern You", description: "Classic charm with a modern touch.", image: "assets/images/banners/IMG_3240.JPG.jpeg" },
+    { title: "Everyday, But Effortless", description: "Comfortable styles made for your everyday moments.", image: "assets/images/banners/IMG_3241.JPG.jpeg" },
+    { title: "Wear Your Confidence", description: "Styles that let your personality shine.", image: "assets/images/banners/IMG_3252.JPG.jpeg" },
+    { title: "Your Style. Your Story.", description: "Express yourself with fashion that feels uniquely you.", image: "assets/images/banners/IMG_3170.JPG.jpeg" },
+    { title: "Find Your Likshora Look", description: "Discover styles made to become your new favourites.", image: "assets/images/banners/IMG_3183.JPG.jpeg" }
+  ];
+
   function initHeroSlider(slidesData, defaultContent) {
     const slides = Array.from(document.querySelectorAll(".hero-slide"));
     const dotsWrap = document.getElementById("heroDots");
     if (!slides.length || !dotsWrap) return;
+
+    const hasCustomSlides = slidesData && Array.isArray(slidesData) && slidesData.length > 0 && !slidesData.some(function(s) {
+      const url = s.image || s.image_url || "";
+      return url.includes("model-photo-");
+    });
+    const activeSlidesData = hasCustomSlides ? slidesData : DEFAULT_HERO_SLIDES;
 
     if (heroSliderTimer) {
       clearInterval(heroSliderTimer);
@@ -329,18 +348,14 @@
       const heroH1 = document.querySelector(".hero-content h1");
       const heroSub = document.querySelector(".hero-content .hero-sub");
       const heroCta = document.querySelector(".hero-content .btn-primary");
-      const currentSlide = slidesData && slidesData[i] ? slidesData[i] : null;
-
-      const fallbackTitle = (defaultContent && defaultContent.heroTitle) || "Kurtas cut for colour, comfort and everyday.";
-      const fallbackSub = (defaultContent && defaultContent.heroSubtitle) || "Handpicked kurtas and kurta sets in fabrics chosen for how they feel against skin, not just how they photograph.";
-      const fallbackCtaText = (defaultContent && defaultContent.heroCtaText) || "Shop the edit";
+      const currentSlide = activeSlidesData[i] || DEFAULT_HERO_SLIDES[i] || DEFAULT_HERO_SLIDES[0];
 
       if (heroH1) {
-        const slideTitle = currentSlide && currentSlide.title ? currentSlide.title : fallbackTitle;
+        const slideTitle = currentSlide.title || currentSlide.heading || "Welcome to Likshora";
         heroH1.innerHTML = window.Formatters ? window.Formatters.escapeHTML(slideTitle) : slideTitle;
       }
       if (heroSub) {
-        const slideSub = currentSlide ? (currentSlide.caption || currentSlide.subtitle || currentSlide.description || fallbackSub) : fallbackSub;
+        const slideSub = currentSlide.description || currentSlide.caption || currentSlide.subtitle || "Where elegance meets effortless style.";
         heroSub.textContent = slideSub;
       }
       if (heroCta) {
@@ -378,7 +393,11 @@
       return;
     }
 
-    const matches = liveProducts.filter(function(p) { return p.name.toLowerCase().includes(q); });
+    const matches = liveProducts.filter(function(p) {
+      return p.name.toLowerCase().includes(q) ||
+        (p.description && p.description.toLowerCase().includes(q)) ||
+        (p.tags && p.tags.toLowerCase().includes(q));
+    });
     if (matches.length === 0) {
       resultsWrap.innerHTML = '<p class="search-no-results">No results found for “' + window.Formatters.escapeHTML(q) + '”.</p>';
       resultsWrap.classList.add("open");
@@ -441,41 +460,37 @@
     const heroSub = document.querySelector(".hero-content .hero-sub");
     const heroCta = document.querySelector(".hero-content .btn-primary");
 
-    if (heroH1 && siteContent.heroTitle) {
-      heroH1.innerHTML = window.Formatters ? window.Formatters.escapeHTML(siteContent.heroTitle) : siteContent.heroTitle;
-    }
-    if (heroSub && siteContent.heroSubtitle) {
-      heroSub.textContent = siteContent.heroSubtitle;
-    }
     if (heroCta && siteContent.heroCtaText) {
       heroCta.textContent = siteContent.heroCtaText;
     }
 
     // 3. Hero Slides
-    if (siteContent.heroSlides && Array.isArray(siteContent.heroSlides) && siteContent.heroSlides.length > 0) {
-      const heroSlidesWrap = document.getElementById("heroSlides");
-      if (heroSlidesWrap) {
-        heroSlidesWrap.innerHTML = siteContent.heroSlides.map(function(slide, idx) {
-          let src = slide.image || slide.image_url;
-          src = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(src, false) : src;
-          const rawFallbackNum = [1, 2, 4, 7][idx % 4] || 1;
-          const rawFallback = `assets/images/products/model-photo-${rawFallbackNum}.jpg`;
-          const fallbackSrc = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawFallback, false) : rawFallback;
-          return `
-            <div class="hero-slide ${idx === 0 ? 'active' : ''}">
-              <img src="${src}" alt="${window.Formatters ? window.Formatters.escapeHTML(slide.title || slide.caption || '') : (slide.title || slide.caption || '')}" onerror="this.onerror=null; this.src='${fallbackSrc}';">
-            </div>
-          `;
-        }).join("");
+    const hasCustomSlides = siteContent.heroSlides && Array.isArray(siteContent.heroSlides) && siteContent.heroSlides.length > 0 && !siteContent.heroSlides.some(function(s) {
+      const url = s.image || s.image_url || "";
+      return url.includes("model-photo-");
+    });
+    const slidesToUse = hasCustomSlides ? siteContent.heroSlides : DEFAULT_HERO_SLIDES;
 
-        const dotsWrap = document.getElementById("heroDots");
-        if (dotsWrap) {
-          dotsWrap.innerHTML = siteContent.heroSlides.map(function(_, idx) {
-            return `<button class="hero-dot ${idx === 0 ? 'active' : ''}" data-slide="${idx}"></button>`;
-          }).join("");
-        }
-        initHeroSlider(siteContent.heroSlides, siteContent);
+    const heroSlidesWrap = document.getElementById("heroSlides");
+    if (heroSlidesWrap) {
+      heroSlidesWrap.innerHTML = slidesToUse.map(function(slide, idx) {
+        let src = slide.image || slide.image_url;
+        src = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(src, false) : src;
+        const slideTitle = slide.title || slide.heading || slide.caption || '';
+        return `
+          <div class="hero-slide ${idx === 0 ? 'active' : ''}">
+            <img src="${src}" alt="${window.Formatters ? window.Formatters.escapeHTML(slideTitle) : slideTitle}">
+          </div>
+        `;
+      }).join("");
+
+      const dotsWrap = document.getElementById("heroDots");
+      if (dotsWrap) {
+        dotsWrap.innerHTML = slidesToUse.map(function(_, idx) {
+          return `<button class="hero-dot ${idx === 0 ? 'active' : ''}" data-slide="${idx}"></button>`;
+        }).join("");
       }
+      initHeroSlider(slidesToUse, siteContent);
     }
 
     // 6. Section Titles (Categories, Best Collection, New Arrivals)

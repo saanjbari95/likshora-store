@@ -6,9 +6,10 @@
 (function() {
   const PRODUCTS_KEY = "rv_products";
 
-  const DEFAULT_PRODUCTS = [];
+  const DEFAULT_PRODUCTS = (window.RV_CONFIG && Array.isArray(window.RV_CONFIG.DEFAULT_PRODUCTS)) ? window.RV_CONFIG.DEFAULT_PRODUCTS : [];
 
-  let products = window.StorageUtils ? window.StorageUtils.readJSON(PRODUCTS_KEY, DEFAULT_PRODUCTS) : DEFAULT_PRODUCTS;
+  let storedAdminProds = window.StorageUtils ? window.StorageUtils.readJSON(PRODUCTS_KEY, DEFAULT_PRODUCTS) : DEFAULT_PRODUCTS;
+  let products = (Array.isArray(storedAdminProds) && storedAdminProds.length === 5) ? storedAdminProds : DEFAULT_PRODUCTS;
   let currentPage = 1;
   const itemsPerPage = 6;
   let pendingDeleteId = null;

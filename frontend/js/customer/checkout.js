@@ -27,12 +27,8 @@
     return def ? def.id : addresses[0].id;
   })();
 
-  const DEFAULT_CATALOG = [
-    { id: "AK01", sku: "AK01-RUST", name: "Rust Bell-Sleeve Printed Kurti", price: 2299, was: 2799, category: "kurtis", stock: 3, rating: 4.8, status: "Active", description: "Breathable 100% cotton printed kurti with bell sleeves.", image: "../../assets/images/products/product-kurti-1.jpg" },
-    { id: "AK02", sku: "AK02-MRN", name: "Maroon Paisley Kurti — Desi Edit", price: 2599, was: null, category: "kurtis", stock: 12, rating: 4.9, status: "Active", description: "Rich burgundy maroon base with traditional paisley prints.", image: "../../assets/images/products/product-kurti-2.jpg" },
-    { id: "SK01", sku: "SK01-BLK", name: "Black Printed Cami Kurti", price: 1499, was: null, category: "kurtis", stock: 2, rating: 4.6, status: "Active", description: "Sleek black cami-style kurti with ivory block prints.", image: "../../assets/images/products/product-kurti-3.jpg" },
-    { id: "SK02", sku: "SK02-BLK", name: "Black Bell-Sleeve V-Neck Kurti", price: 1699, was: 1999, category: "kurtis", stock: 18, rating: 4.7, status: "Active", description: "Classic black V-neck framed by flared bell sleeves.", image: "../../assets/images/products/product-kurti-4.jpg" },
-    { id: "KS01", sku: "KS01-GLD", name: "Aria Premium Long Kurti — Black Gold", price: 2899, was: null, category: "sets", stock: 8, rating: 5.0, status: "Active", description: "Floor-length black kurta with hand-applied gold zari foil print.", image: "../../assets/images/products/product-kurti-5.jpg" }
+  const DEFAULT_CATALOG = (window.RV_CONFIG && Array.isArray(window.RV_CONFIG.DEFAULT_PRODUCTS)) ? window.RV_CONFIG.DEFAULT_PRODUCTS : [
+    { id: "CWPTK01", sku: "CWPTK-01", name: "Cream/White Paisley Tie-Up Kurti", price: 899, was: 1299, category: "neer", stock: 50, rating: 4.9, status: "Active", description: "Grace your wardrobe with this off-white paisley kurti featuring elegant side tie-up detailing. Crafted in breathable cotton, it blends timeless prints with a modern silhouette for an effortlessly sophisticated look.", image: "../../assets/images/products/cream-white-paisley-kurti-1.png" }
   ];
 
   // Check for direct Buy Now item

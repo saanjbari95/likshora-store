@@ -7,20 +7,16 @@
   const WISHLIST_KEY = "rv_wishlist";
   const CART_KEY = "rv_cart";
 
-  const DEFAULT_EXTENDED_PRODUCTS = [
-    { id: "AK01", name: "Rust Bell-Sleeve Printed Kurti", price: 2299, was: 2799, category: "kurtis", rating: 4.8, reviews: 34, image: "../../assets/images/products/product-kurti-1.jpg" },
-    { id: "AK02", name: "Maroon Paisley Kurti — Desi Edit", price: 2599, was: null, category: "kurtis", rating: 4.9, reviews: 42, image: "../../assets/images/products/product-kurti-2.jpg" },
-    { id: "SK01", name: "Black Printed Cami Kurti", price: 1499, was: null, category: "kurtis", rating: 4.6, reviews: 18, image: "../../assets/images/products/product-kurti-3.jpg" },
-    { id: "SK02", name: "Black Bell-Sleeve V-Neck Kurti", price: 1699, was: 1999, category: "kurtis", rating: 4.7, reviews: 29, image: "../../assets/images/products/product-kurti-4.jpg" },
-    { id: "KS01", name: "Aria Premium Long Kurti — Black Gold", price: 2899, was: null, category: "sets", rating: 5.0, reviews: 56, image: "../../assets/images/products/product-kurti-5.jpg" }
-  ];
+  const DEFAULT_EXTENDED_PRODUCTS = (window.RV_CONFIG && Array.isArray(window.RV_CONFIG.DEFAULT_PRODUCTS)) ? window.RV_CONFIG.DEFAULT_PRODUCTS : [];
 
-  const PRODUCTS = window.StorageUtils ? window.StorageUtils.readJSON(
+  const storedProdWish = window.StorageUtils ? window.StorageUtils.readJSON(
     window.RV_CONFIG.STORAGE_KEYS.PRODUCTS,
     DEFAULT_EXTENDED_PRODUCTS
   ) : DEFAULT_EXTENDED_PRODUCTS;
 
-  let wishlist = window.StorageUtils ? window.StorageUtils.readJSON(WISHLIST_KEY, ["AK01", "KS01"]) : ["AK01", "KS01"];
+  const PRODUCTS = (Array.isArray(storedProdWish) && storedProdWish.length === 5) ? storedProdWish : DEFAULT_EXTENDED_PRODUCTS;
+
+  let wishlist = window.StorageUtils ? window.StorageUtils.readJSON(WISHLIST_KEY, ["CWPTK01"]) : ["CWPTK01"];
   let cart = window.StorageUtils ? window.StorageUtils.readJSON(CART_KEY, []) : [];
 
   function saveWishlist() {

@@ -33,8 +33,8 @@ window.PaymentProviderSimulation = (function () {
   let checkoutInfo = window.StorageUtils ? window.StorageUtils.readJSON(CHECKOUT_INFO_KEY, null) : null;
   let selectedMethod = "razorpay";
 
-  const DEFAULT_CATALOG = [
-    { id: "AK01", sku: "AK01-RUST", name: "Rust Bell-Sleeve Printed Kurti", price: 2299, was: 2799, category: "kurtis", stock: 3, rating: 4.8, status: "Active", description: "Breathable 100% cotton printed kurti with bell sleeves.", image: "../../assets/images/products/product-kurti-1.jpg" }
+  const DEFAULT_CATALOG = (window.RV_CONFIG && Array.isArray(window.RV_CONFIG.DEFAULT_PRODUCTS)) ? window.RV_CONFIG.DEFAULT_PRODUCTS : [
+    { id: "CWPTK01", sku: "CWPTK-01", name: "Cream/White Paisley Tie-Up Kurti", price: 899, was: 1299, category: "neer", stock: 50, rating: 4.9, status: "Active", description: "Grace your wardrobe with this off-white paisley kurti featuring elegant side tie-up detailing. Crafted in breathable cotton, it blends timeless prints with a modern silhouette for an effortlessly sophisticated look.", image: "../../assets/images/products/cream-white-paisley-kurti-1.png" }
   ];
 
   function renderPaymentSummary() {

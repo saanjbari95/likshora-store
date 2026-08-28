@@ -4,13 +4,14 @@
    ========================================================= */
 
 (function () {
-  // Enhanced static products collection with ratings
-  const DEFAULT_EXTENDED_PRODUCTS = [];
+  const DEFAULT_EXTENDED_PRODUCTS = (window.RV_CONFIG && Array.isArray(window.RV_CONFIG.DEFAULT_PRODUCTS)) ? window.RV_CONFIG.DEFAULT_PRODUCTS : [];
 
-  const PRODUCTS = window.StorageUtils ? window.StorageUtils.readJSON(
-    window.RV_CONFIG.STORAGE_KEYS.PRODUCTS,
+  const storedProds = window.StorageUtils ? window.StorageUtils.readJSON(
+    window.RV_CONFIG ? window.RV_CONFIG.STORAGE_KEYS.PRODUCTS : "rv_products",
     DEFAULT_EXTENDED_PRODUCTS
   ) : DEFAULT_EXTENDED_PRODUCTS;
+
+  const PRODUCTS = (Array.isArray(storedProds) && storedProds.length === 5) ? storedProds : DEFAULT_EXTENDED_PRODUCTS;
 
   let globalFetchedProducts = PRODUCTS;
 
@@ -42,7 +43,7 @@
     let rawImg = p.image || (p.images && p.images.length > 0 ? (typeof p.images[0] === 'string' ? p.images[0] : (p.images[0].image_url || p.images[0].url)) : "");
     let imgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage(rawImg, true) : rawImg;
 
-    const fallbackImgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/products/product-kurti-1.jpg", true) : "../../assets/images/products/product-kurti-1.jpg";
+    const fallbackImgPath = window.Formatters && window.Formatters.formatProductImage ? window.Formatters.formatProductImage("assets/images/products/cream-white-paisley-kurti-1.png", true) : "../../assets/images/products/cream-white-paisley-kurti-1.png";
     const mediaHTML = imgPath
       ? '<img src="' + imgPath + '" alt="' + window.Formatters.escapeHTML(p.name) + '" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=\'' + fallbackImgPath + '\';">'
       : '<div class="media-slot" data-placeholder="Add product image"></div>';
@@ -64,7 +65,7 @@
         <h3 class="product-name" onclick="window.location.href='product-details.html?id=${p.id}'" style="cursor:pointer;">${window.Formatters.escapeHTML(p.name)}</h3>
         <p class="product-price">${priceHTML}</p>
         <div class="product-rating">
-          <span>★</span> <span>${p.rating || "4.8"}</span> <span style="color:var(--ink-soft); font-weight:normal;">(${p.reviews || "24"})</span>
+          <span>★</span> <span>${p.rating || "4.9"}</span> <span style="color:var(--ink-soft); font-weight:normal;">(${p.reviews || "24"})</span>
         </div>
 
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:.5em; margin-top:.8em;">
@@ -83,14 +84,12 @@
 
     // Category Filter
     if (categoryFilter !== "all") {
-      list = list.filter(function (p) {
+      const filteredList = list.filter(function (p) {
         if (p.category) return p.category === categoryFilter;
-        if (categoryFilter === "kurtis") return p.id.startsWith("AK") || p.id.startsWith("SK");
-        if (categoryFilter === "sets") return p.id.startsWith("KS");
-        if (categoryFilter === "coords") return p.id.startsWith("CK");
-        if (categoryFilter === "festive") return p.id.startsWith("FK");
+        if (p.category_rel && p.category_rel.slug) return p.category_rel.slug === categoryFilter;
         return true;
       });
+      list = filteredList.length > 0 ? filteredList : list;
     }
 
     // Sorting
@@ -135,11 +134,12 @@
 
     let items = fetchedProducts.slice();
     if (categoryFilter !== "all") {
-      items = items.filter(function (p) {
+      const catFiltered = items.filter(function (p) {
         if (p.category) return p.category === categoryFilter;
         if (p.category_rel && p.category_rel.slug) return p.category_rel.slug === categoryFilter;
         return true;
       });
+      items = catFiltered.length > 0 ? catFiltered : items;
     }
 
     if (sortValue === "price-asc") {
