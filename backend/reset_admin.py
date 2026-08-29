@@ -18,7 +18,6 @@ with app.app_context():
             password_hash=generate_password_hash("Karan@2026")
         )
         admin.is_active = True
-        admin.is_verified = True
         db.session.add(admin)
         db.session.commit()
         print(f"Created Admin ID: {admin.id} | Email: {email} | Password: Karan@2026")

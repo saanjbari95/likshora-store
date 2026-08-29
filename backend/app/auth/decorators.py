@@ -99,10 +99,12 @@ def require_auth(f):
                 user.supabase_uid = supabase_uid
             if user.phone is None:
                 user.phone = ""
-            db.session.commit()
+            try:
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
         else:
             user_metadata = user_info.get("user_metadata") or {}
-            is_confirmed = bool(user_info.get("confirmed_at") or user_info.get("email_confirmed_at"))
             user = User(
                 id=supabase_uid,
                 supabase_uid=supabase_uid,
@@ -110,11 +112,13 @@ def require_auth(f):
                 name=user_metadata.get("name") or email.split("@")[0],
                 phone=user_metadata.get("phone") or "",
                 role="customer",
-                is_active=True,
-                email_verified=is_confirmed,
+                status="Active",
             )
-            db.session.add(user)
-            db.session.commit()
+            try:
+                db.session.add(user)
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
 
         if not user.is_active:
             raise APIException("Your account has been deactivated", status_code=403, code="ACCOUNT_DISABLED")

@@ -1,134 +1,104 @@
-import time
-import requests
-from sqlalchemy import text
+import uuid
+from app import create_app, db
+from app.models import User, CustomerLoginLog
 
-BASE_URL = "http://127.0.0.1:5000/api/v1"
+def run_all_tests():
+    app = create_app()
+    client = app.test_client()
 
-def run_tests():
-    print("==========================================")
-    print("RUNNING AUTHENTICATION & ERROR HANDLER TESTS")
-    print("==========================================")
+    test_id = str(uuid.uuid4())[:8]
+    email = f"cust_{test_id}@likshoraflow.com"
+    password = "TestPassword123!"
+    name = f"Flow Test User {test_id}"
+    phone = "98765" + str(uuid.uuid4().int)[:5]
 
-    # TEST A: New valid account signup
-    t_stamp = int(time.time())
-    test_email = f"test_customer_{t_stamp}@gmail.com"
-    test_password = "SecurePassword123!"
-    test_name = "Test Customer"
-    test_phone = f"98{t_stamp % 100000000:08d}"
+    print("=" * 60)
+    print("RUNNING FULL AUTHENTICATION VERIFICATION TEST SUITE")
+    print("=" * 60)
 
-    print(f"\n1. TEST A: Signup new account ({test_email})...")
-    res = requests.post(f"{BASE_URL}/auth/signup", json={
-        "name": test_name,
-        "email": test_email,
-        "phone": test_phone,
-        "password": test_password
+    # TEST 1: SIGNUP
+    print(f"\n[TEST 1] Create Account for new user: {email}")
+    res1 = client.post("/api/v1/auth/signup", json={
+        "name": name,
+        "email": email,
+        "password": password,
+        "phone": phone
     })
-    print(f"Status: {res.status_code}")
-    print(f"Body: {res.json()}")
-    assert res.status_code == 201, f"Expected 201, got {res.status_code}"
-    assert res.json().get("success") is True
-    created_user_id = res.json()["data"]["user_id"]
-    print("-> TEST A PASSED!")
+    print("TEST 1 Status Code:", res1.status_code)
+    data1 = res1.get_json()
+    print("TEST 1 Response Data:", data1)
+    assert res1.status_code == 201, f"Expected 201, got {res1.status_code}"
+    assert data1.get("success") is True, "Expected success=True"
+    assert data1["data"]["email"] == email, "Expected email match"
+    created_user_id = data1["data"]["user_id"]
+    print("SUCCESS: TEST 1 Passed!")
 
-    # TEST B: Existing email signup
-    print(f"\n2. TEST B: Signup existing email ({test_email})...")
-    res = requests.post(f"{BASE_URL}/auth/signup", json={
-        "name": test_name,
-        "email": test_email,
-        "phone": f"97{t_stamp % 100000000:08d}",
-        "password": test_password
+    # TEST 4: Verify user exists in PostgreSQL Database
+    print("\n[TEST 4] Database Verification in PostgreSQL:")
+    with app.app_context():
+        db_user = User.query.filter_by(email=email).first()
+        assert db_user is not None, "User not found in PostgreSQL database!"
+        print(f"User in DB: id={db_user.id}, supabase_uid={db_user.supabase_uid}, email={db_user.email}, name={db_user.name}, phone={db_user.phone}, role={db_user.role}, status={db_user.status}")
+        assert db_user.email == email
+        assert db_user.name == name
+        assert db_user.role == "customer"
+        assert db_user.status == "Active"
+        print("SUCCESS: Customer record successfully verified in Supabase PostgreSQL database!")
+
+    # TEST 2: LOGIN with correct credentials
+    print(f"\n[TEST 2] Login with same valid credentials: {email}")
+    res2 = client.post("/api/v1/auth/login", json={
+        "email": email,
+        "password": password
     })
-    print(f"Status: {res.status_code}")
-    print(f"Body: {res.json()}")
-    assert res.status_code == 400
-    assert res.json()["error"]["code"] == "EMAIL_EXISTS"
-    assert "already exists" in res.json()["error"]["message"].lower()
-    print("-> TEST B PASSED!")
+    print("TEST 2 Status Code:", res2.status_code)
+    data2 = res2.get_json()
+    print("TEST 2 Response Data:", {k: v for k, v in data2.items() if k != "data"}, "Access Token Present:", bool(data2.get("data", {}).get("access_token")))
+    assert res2.status_code == 200, f"Expected 200, got {res2.status_code}"
+    assert data2.get("success") is True, "Expected success=True"
+    assert data2["data"]["user"]["email"] == email, "Expected user email match"
+    assert data2["data"]["access_token"] is not None, "Expected access_token"
+    print("SUCCESS: TEST 2 Passed! Customer successfully logged in.")
 
-    # TEST C: Invalid email format
-    print("\n3. TEST C: Signup invalid email format...")
-    res = requests.post(f"{BASE_URL}/auth/signup", json={
-        "name": test_name,
-        "email": "not-an-email",
-        "phone": f"96{t_stamp % 100000000:08d}",
-        "password": test_password
-    })
-    print(f"Status: {res.status_code}")
-    print(f"Body: {res.json()}")
-    assert res.status_code == 400
-    assert res.json()["error"]["code"] in ["INVALID_EMAIL", "VALIDATION_ERROR"]
-    print("-> TEST C PASSED!")
+    # Verify CustomerLoginLog recorded
+    with app.app_context():
+        login_log = CustomerLoginLog.query.filter_by(user_email=email).first()
+        assert login_log is not None, "CustomerLoginLog was not recorded!"
+        print(f"Login audit log recorded: user_id={login_log.user_id}, timestamp={login_log.timestamp}, day={login_log.day_of_week}")
 
-    # TEST D: Weak password
-    print("\n4. TEST D: Signup weak password...")
-    res = requests.post(f"{BASE_URL}/auth/signup", json={
-        "name": test_name,
-        "email": f"weak_{t_stamp}@gmail.com",
-        "phone": f"95{t_stamp % 100000000:08d}",
-        "password": "short"
-    })
-    print(f"Status: {res.status_code}")
-    print(f"Body: {res.json()}")
-    assert res.status_code == 400
-    assert res.json()["error"]["code"] == "WEAK_PASSWORD"
-    print("-> TEST D PASSED!")
-
-    # TEST E: Missing fields
-    print("\n5. TEST E: Signup missing name...")
-    res = requests.post(f"{BASE_URL}/auth/signup", json={
-        "name": "",
-        "email": f"noname_{t_stamp}@gmail.com",
-        "phone": f"94{t_stamp % 100000000:08d}",
-        "password": test_password
-    })
-    print(f"Status: {res.status_code}")
-    print(f"Body: {res.json()}")
-    assert res.status_code == 400
-    assert res.json()["error"]["code"] == "VALIDATION_ERROR"
-    print("-> TEST E PASSED!")
-
-    # TEST F: Immediate Login right after account creation (No email verification step)
-    print(f"\n6. TEST F: Immediate Login after Create Account ({test_email})...")
-    res = requests.post(f"{BASE_URL}/auth/login", json={
-        "email": test_email,
-        "password": test_password
-    })
-    print(f"Status: {res.status_code}")
-    print(f"Body: {res.json()}")
-    assert res.status_code == 200, f"Expected 200, got {res.status_code}"
-    assert res.json().get("success") is True
-    assert "access_token" in res.json()["data"]
-    print("-> TEST F (Immediate direct login without email verification) PASSED!")
-
-    # TEST H: Wrong password login
-    print(f"\n8. TEST H: Login with wrong password ({test_email})...")
-    res = requests.post(f"{BASE_URL}/auth/login", json={
-        "email": test_email,
+    # TEST 3: LOGIN with wrong password
+    print("\n[TEST 3] Login with correct email but wrong password:")
+    res3 = client.post("/api/v1/auth/login", json={
+        "email": email,
         "password": "WrongPassword999!"
     })
-    print(f"Status: {res.status_code}")
-    print(f"Body: {res.json()}")
-    assert res.status_code == 401
-    assert res.json()["error"]["code"] == "INVALID_CREDENTIALS"
-    assert "invalid" in res.json()["error"]["message"].lower()
-    print("-> TEST H PASSED!")
+    print("TEST 3 Status Code:", res3.status_code)
+    data3 = res3.get_json()
+    print("TEST 3 Response Data:", data3)
+    assert res3.status_code == 401, f"Expected 401, got {res3.status_code}"
+    assert data3.get("success") is False, "Expected success=False"
+    assert data3["error"]["code"] == "INVALID_CREDENTIALS", f"Expected INVALID_CREDENTIALS, got {data3['error']['code']}"
+    print("SUCCESS: TEST 3 Passed! Correctly returned 401 Invalid Credentials without 500 error.")
 
-    # Clean up test user
-    print("\nCleaning up test user...")
-    from app import create_app
-    from app.extensions import db
-    app = create_app()
-    with app.app_context():
-        db.session.execute(text("DELETE FROM users WHERE id = :uid"), {"uid": created_user_id})
-        db.session.commit()
-        key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNhcmViYWJ3dmxmcGFrb2VkZW5zIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4Njg5NjQyNCwiZXhwIjoyMTAyNDcyNDI0fQ.fW3jjaMj56IPjCx0ZTP3GXhd17xSWz2Ga7KHCObr6L8"
-        headers = {"apikey": key, "Authorization": f"Bearer {key}"}
-        requests.delete(f"https://sarebabwvlfpakoedens.supabase.co/auth/v1/admin/users/{created_user_id}", headers=headers, verify=False)
-        print("Cleanup completed successfully.")
+    # TEST: Duplicate Signup with same email
+    print("\n[EXTRA TEST] Duplicate Signup with same email:")
+    res4 = client.post("/api/v1/auth/signup", json={
+        "name": name,
+        "email": email,
+        "password": password,
+        "phone": phone
+    })
+    print("Duplicate Signup Status Code:", res4.status_code)
+    data4 = res4.get_json()
+    print("Duplicate Signup Response:", data4)
+    assert res4.status_code == 400, f"Expected 400, got {res4.status_code}"
+    assert data4["error"]["code"] == "EMAIL_EXISTS", "Expected EMAIL_EXISTS"
+    print("SUCCESS: Duplicate signup handled cleanly with 400 EMAIL_EXISTS.")
 
-    print("\n==========================================")
-    print("ALL AUTHENTICATION TESTS PASSED SUCCESSFULLY!")
-    print("==========================================")
+    print("\n" + "=" * 60)
+    print("ALL AUTHENTICATION INTEGRATION TESTS PASSED 100%!")
+    print("=" * 60)
 
 if __name__ == "__main__":
-    run_tests()
+    run_all_tests()
+

@@ -1,5 +1,6 @@
+import uuid
 from datetime import datetime, timezone
-from flask import jsonify, request, g
+from flask import jsonify, request, g, current_app
 from app.api import api_v1
 from app.auth.supabase_client import supabase_auth
 from app.auth.utils import (
@@ -14,25 +15,25 @@ from app.errors import APIException
 
 
 @api_v1.route("/auth/signup", methods=["POST"])
-@limiter.limit("10 per minute")
+@limiter.limit("20 per minute")
 def signup():
     """Customer signup endpoint via Supabase Auth."""
     data = request.get_json() or {}
     email = validate_email_format(data.get("email"))
     password = validate_password_strength(data.get("password"))
     name = (data.get("name") or "").strip()
-    phone = validate_phone_format(data.get("phone"))
+    phone = validate_phone_format(data.get("phone")) or ""
 
     if not name:
         raise APIException("Name is required", status_code=400, code="VALIDATION_ERROR")
 
-    # Check if user email or phone already exists locally
+    # Check if user email or phone already exists locally in DB
     existing_user = User.query.filter_by(email=email).first()
     if existing_user:
         raise APIException("User with this email already exists", status_code=400, code="EMAIL_EXISTS")
 
     if phone:
-        existing_phone = User.query.filter_by(phone=phone).first()
+        existing_phone = User.query.filter(User.phone == phone, User.phone != "").first()
         if existing_phone:
             raise APIException("User with this phone number already exists", status_code=400, code="PHONE_EXISTS")
 
@@ -43,18 +44,17 @@ def signup():
         user_metadata={"name": name, "phone": phone},
     )
 
-    supabase_user = supabase_response.get("user")
+    supabase_user = supabase_response.get("user") if isinstance(supabase_response, dict) else None
     if not supabase_user or not isinstance(supabase_user, dict):
         supabase_user = supabase_response if isinstance(supabase_response, dict) and "id" in supabase_response else {}
 
     supabase_uid = supabase_user.get("id")
-    is_confirmed = bool(supabase_user.get("confirmed_at") or supabase_user.get("email_confirmed_at") or True)
 
     if not supabase_uid:
         raise APIException("Failed to obtain Auth User UUID from Supabase", status_code=500, code="SUPABASE_ERROR")
 
-    # Create or update local user profile record cleanly
-    user = User.query.filter((User.id == supabase_uid) | (User.supabase_uid == supabase_uid)).first()
+    # Create or update local user profile record cleanly in PostgreSQL
+    user = User.query.filter((User.id == supabase_uid) | (User.supabase_uid == supabase_uid) | (User.email == email)).first()
     if not user:
         user = User(
             id=supabase_uid,
@@ -63,20 +63,24 @@ def signup():
             email=email,
             phone=phone,
             role="customer",
-            is_active=True,
-            email_verified=is_confirmed,
+            status="Active",
         )
         db.session.add(user)
     else:
         user.name = name
         user.email = email
         user.phone = phone
-        user.email_verified = is_confirmed
+        user.supabase_uid = supabase_uid
+        user.status = "Active"
 
     try:
         db.session.commit()
     except Exception as exc:
         db.session.rollback()
+        try:
+            current_app.logger.error(f"Failed to save customer profile: {str(exc)}", exc_info=True)
+        except Exception:
+            pass
         raise APIException("Failed to save customer profile: " + str(exc), status_code=500, code="DATABASE_ERROR")
 
     return jsonify({
@@ -86,13 +90,14 @@ def signup():
             "user_id": user.id,
             "email": user.email,
             "name": user.name,
-            "email_verified": user.email_verified,
+            "phone": user.phone,
+            "role": user.role,
         }
     }), 201
 
 
 @api_v1.route("/auth/login", methods=["POST"])
-@limiter.limit("10 per minute")
+@limiter.limit("20 per minute")
 def login():
     """User authentication endpoint via Supabase Auth."""
     data = request.get_json() or {}
@@ -101,9 +106,6 @@ def login():
 
     if not password:
         raise APIException("Password is required", status_code=400, code="VALIDATION_ERROR")
-
-    ip_address = request.remote_addr
-    user_agent = request.headers.get("User-Agent")
 
     user = User.query.filter_by(email=email).first()
 
@@ -121,22 +123,8 @@ def login():
             db.session.rollback()
         raise APIException("Your account has been deactivated", status_code=403, code="ACCOUNT_DISABLED")
 
-    try:
-        auth_data = supabase_auth.login(email=email, password=password)
-    except APIException as exc:
-        if user:
-            try:
-                log_entry = CustomerLoginLog(
-                    user_id=user.id,
-                    user_name=user.name,
-                    user_email=user.email,
-                    day_of_week=datetime.now(timezone.utc).strftime("%A"),
-                )
-                db.session.add(log_entry)
-                db.session.commit()
-            except Exception:
-                db.session.rollback()
-        raise exc
+    # Supabase Auth Login
+    auth_data = supabase_auth.login(email=email, password=password)
 
     access_token = auth_data.get("access_token")
     refresh_token = auth_data.get("refresh_token")
@@ -146,33 +134,46 @@ def login():
         supabase_user_info = auth_data if isinstance(auth_data, dict) and "id" in auth_data else {}
 
     supabase_uid = supabase_user_info.get("id")
-    is_confirmed = True
 
     if not user and supabase_uid:
-        user = User.query.filter((User.supabase_uid == supabase_uid) | (User.id == supabase_uid)).first()
+        user = User.query.filter((User.supabase_uid == supabase_uid) | (User.id == supabase_uid) | (User.email == email)).first()
 
     if not user:
         user_metadata = supabase_user_info.get("user_metadata") or {}
         user = User(
-            id=supabase_uid,
+            id=supabase_uid or str(uuid.uuid4()),
             supabase_uid=supabase_uid,
             email=email,
             name=user_metadata.get("name") or email.split("@")[0],
-            phone=user_metadata.get("phone"),
+            phone=user_metadata.get("phone") or "",
             role="customer",
-            is_active=True,
-            email_verified=is_confirmed,
+            status="Active",
         )
-        db.session.add(user)
-        db.session.commit()
+        try:
+            db.session.add(user)
+            db.session.commit()
+        except Exception as exc:
+            db.session.rollback()
+            try:
+                current_app.logger.warning(f"Error creating local user profile during login: {exc}")
+            except Exception:
+                pass
+            user = User.query.filter((User.supabase_uid == supabase_uid) | (User.email == email)).first()
     else:
-        # Sync supabase_uid and verification status
-        if not user.supabase_uid and supabase_uid:
-            user.supabase_uid = supabase_uid
-        user.email_verified = is_confirmed
-        db.session.commit()
+        try:
+            if not user.supabase_uid and supabase_uid:
+                user.supabase_uid = supabase_uid
+            if user.phone is None:
+                user.phone = ""
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
 
-    if not user.is_active:
+    if user and not user.is_active:
+        raise APIException("Your account has been deactivated", status_code=403, code="ACCOUNT_DISABLED")
+
+    # Record login audit log
+    if user:
         try:
             log_entry = CustomerLoginLog(
                 user_id=user.id,
@@ -184,20 +185,6 @@ def login():
             db.session.commit()
         except Exception:
             db.session.rollback()
-        raise APIException("Your account has been deactivated", status_code=403, code="ACCOUNT_DISABLED")
-
-    # Record successful login log
-    try:
-        log_entry = CustomerLoginLog(
-            user_id=user.id,
-            user_name=user.name,
-            user_email=user.email,
-            day_of_week=datetime.now(timezone.utc).strftime("%A"),
-        )
-        db.session.add(log_entry)
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
 
     return jsonify({
         "success": True,
@@ -208,12 +195,11 @@ def login():
             "token_type": "bearer",
             "expires_in": expires_in,
             "user": {
-                "id": user.id,
-                "email": user.email,
-                "name": user.name,
-                "phone": user.phone,
-                "role": user.role,
-                "email_verified": user.email_verified,
+                "id": user.id if user else supabase_uid,
+                "email": user.email if user else email,
+                "name": user.name if user else email.split("@")[0],
+                "phone": (user.phone if user else "") or "",
+                "role": user.role if user else "customer",
             }
         }
     }), 200
@@ -233,7 +219,7 @@ def logout():
 
 
 @api_v1.route("/auth/reset-password", methods=["POST"])
-@limiter.limit("5 per minute")
+@limiter.limit("10 per minute")
 def reset_password():
     """Trigger password recovery email via Supabase Auth."""
     data = request.get_json() or {}
@@ -246,7 +232,7 @@ def reset_password():
 
 
 @api_v1.route("/auth/resend-verification", methods=["POST"])
-@limiter.limit("5 per minute")
+@limiter.limit("10 per minute")
 def resend_verification():
     """Resend verification endpoint stub."""
     return jsonify({
@@ -256,7 +242,7 @@ def resend_verification():
 
 
 @api_v1.route("/auth/update-password", methods=["POST"])
-@limiter.limit("5 per minute")
+@limiter.limit("10 per minute")
 def update_password():
     """Update password using access token from password recovery link."""
     data = request.get_json() or {}
@@ -282,11 +268,11 @@ def me():
             "id": user.id,
             "name": user.name,
             "email": user.email,
-            "phone": user.phone,
+            "phone": user.phone or "",
             "role": user.role,
             "is_active": user.is_active,
-            "email_verified": user.email_verified,
-            "created_at": user.created_at.isoformat() if user.created_at else None,
+            "created_at": user.created_at.isoformat() if getattr(user, "created_at", None) else None,
         }
     }), 200
+
 

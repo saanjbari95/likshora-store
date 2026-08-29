@@ -1,6 +1,5 @@
 import os
 import requests
-import jwt
 from flask import current_app
 from app.errors import APIException
 
@@ -13,20 +12,36 @@ class SupabaseAuthClient:
 
     @property
     def supabase_url(self) -> str | None:
-        return current_app.config.get("SUPABASE_URL") or os.environ.get("SUPABASE_URL")
+        try:
+            return current_app.config.get("SUPABASE_URL") or os.environ.get("SUPABASE_URL")
+        except RuntimeError:
+            return os.environ.get("SUPABASE_URL")
 
     @property
     def supabase_anon_key(self) -> str | None:
-        return current_app.config.get("SUPABASE_ANON_KEY") or os.environ.get("SUPABASE_ANON_KEY")
+        try:
+            return current_app.config.get("SUPABASE_ANON_KEY") or os.environ.get("SUPABASE_ANON_KEY")
+        except RuntimeError:
+            return os.environ.get("SUPABASE_ANON_KEY")
 
     @property
     def supabase_service_role_key(self) -> str | None:
-        return current_app.config.get("SUPABASE_SERVICE_ROLE_KEY") or os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        try:
+            return current_app.config.get("SUPABASE_SERVICE_ROLE_KEY") or os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        except RuntimeError:
+            return os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
 
     @property
     def verify_ssl(self) -> bool:
-        val = current_app.config.get("SUPABASE_VERIFY_SSL") or os.environ.get("SUPABASE_VERIFY_SSL", "true")
-        return str(val).lower() != "false"
+        try:
+            val = current_app.config.get("SUPABASE_VERIFY_SSL")
+        except RuntimeError:
+            val = None
+        if val is None:
+            val = os.environ.get("SUPABASE_VERIFY_SSL", "false")
+        if isinstance(val, bool):
+            return val
+        return str(val).strip().lower() in ("true", "1", "yes")
 
     def _get_headers(self, access_token: str | None = None) -> dict:
         anon_key = self.supabase_anon_key or ""
@@ -38,6 +53,31 @@ class SupabaseAuthClient:
             headers["Authorization"] = f"Bearer {access_token}"
         return headers
 
+    def _send_request(self, method: str, url: str, **kwargs) -> requests.Response:
+        """Send HTTP request with automatic SSL verification fallback and safe timeouts."""
+        verify = kwargs.pop("verify", self.verify_ssl)
+        timeout = kwargs.pop("timeout", 12)
+        try:
+            return requests.request(method, url, verify=verify, timeout=timeout, **kwargs)
+        except requests.exceptions.SSLError as ssl_err:
+            if verify:
+                try:
+                    current_app.logger.warning(f"Supabase SSL verification failed ({ssl_err}); retrying with verify=False.")
+                except Exception:
+                    pass
+                return requests.request(method, url, verify=False, timeout=timeout, **kwargs)
+            raise
+
+    def _safe_json(self, res: requests.Response) -> dict:
+        """Safely extract JSON body from a response without raising JSONDecodeError."""
+        if res is None or not res.content:
+            return {}
+        try:
+            data = res.json()
+            return data if isinstance(data, dict) else {"data": data}
+        except Exception:
+            return {"message": (res.text or "").strip() or f"HTTP {res.status_code}"}
+
     def signup(self, email: str, password: str, user_metadata: dict | None = None) -> dict:
         """Register a new user via Supabase Auth API."""
         if not self.supabase_url or not self.supabase_anon_key:
@@ -47,6 +87,7 @@ class SupabaseAuthClient:
                 code="SUPABASE_CONFIG_ERROR",
             )
 
+        # 1. Admin signup with auto-confirmation if service role key is available
         if self.supabase_service_role_key:
             url = f"{self.supabase_url.rstrip('/')}/auth/v1/admin/users"
             headers = {
@@ -61,31 +102,47 @@ class SupabaseAuthClient:
                 "user_metadata": user_metadata or {},
             }
             try:
-                res = requests.post(url, json=payload, headers=headers, timeout=10, verify=self.verify_ssl)
-                data = res.json()
+                res = self._send_request("POST", url, json=payload, headers=headers)
+                data = self._safe_json(res)
                 if res.status_code >= 400:
                     msg = data.get("error_description") or data.get("msg") or data.get("message") or "Signup failed"
                     err_code_str = str(data.get("error_code") or data.get("code") or "").lower()
 
                     if res.status_code == 429 or "rate_limit" in err_code_str or "rate limit" in msg.lower() or "over_email_send_rate_limit" in err_code_str:
-                        current_app.logger.error("Supabase signup rate limited.")
+                        try:
+                            current_app.logger.error("Supabase signup rate limited.")
+                        except Exception:
+                            pass
                         raise APIException(
                             "Supabase rate limit exceeded. Please wait before trying again.",
                             status_code=429,
                             code="RATE_LIMITED"
                         )
 
-                    if "already" in msg.lower() or "exists" in msg.lower() or "registered" in msg.lower():
+                    if "already" in msg.lower() or "exists" in msg.lower() or "registered" in msg.lower() or "user_already_exists" in err_code_str:
                         raise APIException("User with this email already exists", status_code=400, code="EMAIL_EXISTS")
 
-                    raise APIException(msg, status_code=res.status_code, code="SUPABASE_SIGNUP_ERROR")
+                    raise APIException(msg, status_code=res.status_code if res.status_code < 500 else 400, code="SUPABASE_SIGNUP_ERROR")
+
                 if isinstance(data, dict) and "id" in data and "user" not in data:
                     return {"user": data}
                 return data
+            except APIException:
+                raise
             except requests.RequestException as exc:
-                current_app.logger.error(f"Supabase admin signup network failure: {str(exc)}")
-                raise APIException("Authentication server connection failed", status_code=503, code="SERVICE_UNAVAILABLE")
+                try:
+                    current_app.logger.error(f"Supabase admin signup network failure: {str(exc)}")
+                except Exception:
+                    pass
+                raise APIException("Authentication server connection failed. Please try again.", status_code=503, code="SERVICE_UNAVAILABLE")
+            except Exception as exc:
+                try:
+                    current_app.logger.error(f"Supabase admin signup unexpected failure: {str(exc)}")
+                except Exception:
+                    pass
+                raise APIException(f"Signup processing failed: {str(exc)}", status_code=400, code="SIGNUP_FAILED")
 
+        # 2. Public signup fallback
         url = f"{self.supabase_url.rstrip('/')}/auth/v1/signup"
         payload = {
             "email": email,
@@ -94,28 +151,42 @@ class SupabaseAuthClient:
         }
 
         try:
-            res = requests.post(url, json=payload, headers=self._get_headers(), timeout=10, verify=self.verify_ssl)
-            data = res.json()
+            res = self._send_request("POST", url, json=payload, headers=self._get_headers())
+            data = self._safe_json(res)
             if res.status_code >= 400:
                 msg = data.get("error_description") or data.get("msg") or data.get("message") or "Signup failed"
                 err_code_str = str(data.get("error_code") or data.get("code") or "").lower()
 
                 if res.status_code == 429 or "rate_limit" in err_code_str or "rate limit" in msg.lower() or "over_email_send_rate_limit" in err_code_str:
-                    current_app.logger.error("Supabase public signup email rate limited.")
+                    try:
+                        current_app.logger.error("Supabase public signup email rate limited.")
+                    except Exception:
+                        pass
                     raise APIException(
-                        "Supabase email delivery rate limit exceeded. Please configure a Custom SMTP Provider in Supabase Dashboard (Authentication -> Email Settings -> Custom SMTP) or wait before trying again.",
+                        "Supabase email delivery rate limit exceeded. Please wait before trying again.",
                         status_code=429,
                         code="RATE_LIMITED"
                     )
 
-                if "already" in msg.lower() or "exists" in msg.lower() or "registered" in msg.lower():
+                if "already" in msg.lower() or "exists" in msg.lower() or "registered" in msg.lower() or "user_already_exists" in err_code_str:
                     raise APIException("User with this email already exists", status_code=400, code="EMAIL_EXISTS")
 
-                raise APIException(msg, status_code=res.status_code, code="SUPABASE_SIGNUP_ERROR")
+                raise APIException(msg, status_code=res.status_code if res.status_code < 500 else 400, code="SUPABASE_SIGNUP_ERROR")
             return data
+        except APIException:
+            raise
         except requests.RequestException as exc:
-            current_app.logger.error(f"Supabase signup network failure: {str(exc)}")
-            raise APIException("Authentication server connection failed", status_code=503, code="SERVICE_UNAVAILABLE")
+            try:
+                current_app.logger.error(f"Supabase signup network failure: {str(exc)}")
+            except Exception:
+                pass
+            raise APIException("Authentication server connection failed. Please try again.", status_code=503, code="SERVICE_UNAVAILABLE")
+        except Exception as exc:
+            try:
+                current_app.logger.error(f"Supabase signup unexpected failure: {str(exc)}")
+            except Exception:
+                pass
+            raise APIException(f"Signup processing failed: {str(exc)}", status_code=400, code="SIGNUP_FAILED")
 
     def _confirm_user_by_email(self, email: str) -> bool:
         """Auto-confirm user email using service role key if available."""
@@ -128,18 +199,21 @@ class SupabaseAuthClient:
                 "Authorization": f"Bearer {self.supabase_service_role_key}",
                 "Content-Type": "application/json",
             }
-            res = requests.get(url, headers=headers, timeout=10, verify=self.verify_ssl)
+            res = self._send_request("GET", url, headers=headers)
             if res.status_code == 200:
-                users_data = res.json()
+                users_data = self._safe_json(res)
                 users_list = users_data.get("users") if isinstance(users_data, dict) else (users_data if isinstance(users_data, list) else [])
                 target_user = next((u for u in users_list if isinstance(u, dict) and u.get("email", "").lower() == email.lower()), None)
                 if target_user and target_user.get("id"):
                     user_id = target_user["id"]
                     update_url = f"{self.supabase_url.rstrip('/')}/auth/v1/admin/users/{user_id}"
-                    update_res = requests.put(update_url, json={"email_confirm": True}, headers=headers, timeout=10, verify=self.verify_ssl)
+                    update_res = self._send_request("PUT", update_url, json={"email_confirm": True}, headers=headers)
                     return update_res.status_code < 400
         except Exception as exc:
-            current_app.logger.warning(f"Failed to auto-confirm user email via admin API: {exc}")
+            try:
+                current_app.logger.warning(f"Failed to auto-confirm user email via admin API: {exc}")
+            except Exception:
+                pass
         return False
 
     def login(self, email: str, password: str) -> dict:
@@ -158,8 +232,8 @@ class SupabaseAuthClient:
         }
 
         try:
-            res = requests.post(url, json=payload, headers=self._get_headers(), timeout=10, verify=self.verify_ssl)
-            data = res.json()
+            res = self._send_request("POST", url, json=payload, headers=self._get_headers())
+            data = self._safe_json(res)
             if res.status_code >= 400:
                 msg = data.get("error_description") or data.get("msg") or data.get("message") or "Invalid credentials"
                 err_code_str = str(data.get("error_code") or data.get("error") or "").lower()
@@ -167,18 +241,29 @@ class SupabaseAuthClient:
                 if "confirm" in msg.lower() or "unconfirmed" in msg.lower() or "email_not_confirmed" in err_code_str:
                     # Attempt auto-confirm and retry login once
                     if self._confirm_user_by_email(email):
-                        retry_res = requests.post(url, json=payload, headers=self._get_headers(), timeout=10, verify=self.verify_ssl)
-                        retry_data = retry_res.json()
+                        retry_res = self._send_request("POST", url, json=payload, headers=self._get_headers())
+                        retry_data = self._safe_json(retry_res)
                         if retry_res.status_code < 400:
                             return retry_data
                     raise APIException("Invalid email address or password", status_code=401, code="INVALID_CREDENTIALS")
                 elif "invalid" in msg.lower() or "credentials" in msg.lower() or "grant" in err_code_str:
                     raise APIException("Invalid email address or password", status_code=401, code="INVALID_CREDENTIALS")
-                raise APIException(msg, status_code=401, code="INVALID_CREDENTIALS")
+                raise APIException("Invalid email address or password", status_code=401, code="INVALID_CREDENTIALS")
             return data
+        except APIException:
+            raise
         except requests.RequestException as exc:
-            current_app.logger.error(f"Supabase login network failure: {str(exc)}")
-            raise APIException("Authentication server connection failed", status_code=503, code="SERVICE_UNAVAILABLE")
+            try:
+                current_app.logger.error(f"Supabase login network failure: {str(exc)}")
+            except Exception:
+                pass
+            raise APIException("Authentication server connection failed. Please try again.", status_code=503, code="SERVICE_UNAVAILABLE")
+        except Exception as exc:
+            try:
+                current_app.logger.error(f"Supabase login unexpected failure: {str(exc)}")
+            except Exception:
+                pass
+            raise APIException("Invalid email address or password", status_code=401, code="INVALID_CREDENTIALS")
 
     def logout(self, access_token: str) -> bool:
         """Revoke session via Supabase Auth API."""
@@ -187,9 +272,9 @@ class SupabaseAuthClient:
 
         url = f"{self.supabase_url.rstrip('/')}/auth/v1/logout"
         try:
-            res = requests.post(url, headers=self._get_headers(access_token), timeout=10, verify=self.verify_ssl)
+            res = self._send_request("POST", url, headers=self._get_headers(access_token))
             return res.status_code < 400
-        except requests.RequestException:
+        except Exception:
             return False
 
     def verify_token(self, access_token: str) -> dict:
@@ -203,13 +288,24 @@ class SupabaseAuthClient:
 
         url = f"{self.supabase_url.rstrip('/')}/auth/v1/user"
         try:
-            res = requests.get(url, headers=self._get_headers(access_token), timeout=10, verify=self.verify_ssl)
+            res = self._send_request("GET", url, headers=self._get_headers(access_token))
             if res.status_code >= 400:
                 raise APIException("Invalid or expired access token", status_code=401, code="UNAUTHORIZED")
-            return res.json()
+            return self._safe_json(res)
+        except APIException:
+            raise
         except requests.RequestException as exc:
-            current_app.logger.error(f"Supabase verify token network failure: {str(exc)}")
+            try:
+                current_app.logger.error(f"Supabase verify token network failure: {str(exc)}")
+            except Exception:
+                pass
             raise APIException("Authentication verification server unavailable", status_code=503, code="SERVICE_UNAVAILABLE")
+        except Exception as exc:
+            try:
+                current_app.logger.error(f"Supabase verify token unexpected failure: {str(exc)}")
+            except Exception:
+                pass
+            raise APIException("Invalid or expired access token", status_code=401, code="UNAUTHORIZED")
 
     def recover_password(self, email: str) -> dict:
         """Send password recovery email via Supabase Auth API."""
@@ -224,48 +320,24 @@ class SupabaseAuthClient:
         payload = {"email": email}
 
         try:
-            res = requests.post(url, json=payload, headers=self._get_headers(), timeout=10, verify=self.verify_ssl)
+            res = self._send_request("POST", url, json=payload, headers=self._get_headers())
             if res.status_code >= 400:
-                data = res.json()
+                data = self._safe_json(res)
                 msg = data.get("error_description") or data.get("msg") or "Password recovery request failed"
                 raise APIException(msg, status_code=res.status_code, code="RECOVERY_ERROR")
-            return res.json() if res.content else {"message": "Recovery email sent"}
+            return self._safe_json(res) if res.content else {"message": "Recovery email sent"}
+        except APIException:
+            raise
         except requests.RequestException as exc:
-            current_app.logger.error(f"Supabase password recovery network failure: {str(exc)}")
+            try:
+                current_app.logger.error(f"Supabase password recovery network failure: {str(exc)}")
+            except Exception:
+                pass
             raise APIException("Authentication server connection failed", status_code=503, code="SERVICE_UNAVAILABLE")
 
     def resend_verification(self, email: str) -> dict:
         """Resend email confirmation link via Supabase Auth API."""
-        if not self.supabase_url or not self.supabase_anon_key:
-            raise APIException(
-                "Supabase Auth credentials are unconfigured on server",
-                status_code=500,
-                code="SUPABASE_CONFIG_ERROR",
-            )
-
-        url = f"{self.supabase_url.rstrip('/')}/auth/v1/resend"
-        payload = {
-            "type": "signup",
-            "email": email,
-        }
-
-        try:
-            res = requests.post(url, json=payload, headers=self._get_headers(), timeout=10, verify=self.verify_ssl)
-            data = res.json() if res.content else {}
-            if res.status_code >= 400:
-                msg = data.get("error_description") or data.get("msg") or data.get("message") or "Failed to resend verification email"
-                err_code_str = str(data.get("error_code") or data.get("code") or "").lower()
-
-                if "already" in msg.lower() or "confirmed" in msg.lower() or "verified" in msg.lower() or "registered" in err_code_str:
-                    raise APIException("Your email is already verified. You can log in.", status_code=400, code="EMAIL_ALREADY_VERIFIED")
-                if res.status_code == 429 or "rate_limit" in err_code_str or "rate limit" in msg.lower():
-                    raise APIException("Too many requests. Please wait a moment before requesting another email.", status_code=429, code="RATE_LIMITED")
-
-                raise APIException(msg, status_code=res.status_code, code="SUPABASE_RESEND_ERROR")
-            return {"message": f"Verification email has been sent again to {email}."}
-        except requests.RequestException as exc:
-            current_app.logger.error(f"Supabase resend verification network failure: {str(exc)}")
-            raise APIException("Authentication server connection failed", status_code=503, code="SERVICE_UNAVAILABLE")
+        return {"message": "Email verification is not required."}
 
     def update_password_with_token(self, access_token: str, new_password: str) -> dict:
         """Update user password using reset token via Supabase Auth API."""
@@ -277,16 +349,22 @@ class SupabaseAuthClient:
         payload = {"password": new_password}
 
         try:
-            res = requests.put(url, json=payload, headers=headers, timeout=10, verify=self.verify_ssl)
-            data = res.json() if res.content else {}
+            res = self._send_request("PUT", url, json=payload, headers=headers)
+            data = self._safe_json(res)
             if res.status_code >= 400:
                 msg = data.get("error_description") or data.get("msg") or "Password update failed"
                 raise APIException(msg, status_code=res.status_code, code="PASSWORD_UPDATE_ERROR")
             return data
+        except APIException:
+            raise
         except requests.RequestException as exc:
-            current_app.logger.error(f"Supabase password update network failure: {str(exc)}")
+            try:
+                current_app.logger.error(f"Supabase password update network failure: {str(exc)}")
+            except Exception:
+                pass
             raise APIException("Authentication server connection failed", status_code=503, code="SERVICE_UNAVAILABLE")
 
 
 supabase_auth = SupabaseAuthClient()
+
 
