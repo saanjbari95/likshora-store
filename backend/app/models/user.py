@@ -33,10 +33,8 @@ class User(db.Model, TimestampMixin):
             kwargs["id"] = kwargs["supabase_uid"]
         if "phone" not in kwargs or kwargs["phone"] is None:
             kwargs["phone"] = ""
-        if "email_verified" in kwargs:
-            self._email_verified = bool(kwargs.pop("email_verified"))
-        if "is_verified" in kwargs:
-            self._is_verified = bool(kwargs.pop("is_verified"))
+        kwargs.pop("email_verified", None)
+        kwargs.pop("is_verified", None)
         super().__init__(**kwargs)
 
     @property
@@ -46,22 +44,6 @@ class User(db.Model, TimestampMixin):
     @is_active.setter
     def is_active(self, value: bool):
         self.status = "Active" if value else "Blocked"
-
-    @property
-    def email_verified(self) -> bool:
-        return getattr(self, "_email_verified", True)
-
-    @email_verified.setter
-    def email_verified(self, value: bool):
-        self._email_verified = bool(value)
-
-    @property
-    def is_verified(self) -> bool:
-        return getattr(self, "_is_verified", True)
-
-    @is_verified.setter
-    def is_verified(self, value: bool):
-        self._is_verified = bool(value)
 
     def __repr__(self):
         return f"<User {self.email} ({self.status})>"

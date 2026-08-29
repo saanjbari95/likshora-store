@@ -37,7 +37,7 @@
 
       if (customersList.length === 0) {
         const emptyMsg = (!search && statusFilter === "all") ? "No customers yet" : "No customers match the search or filter.";
-        tableBody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:3em; color:var(--admin-ink-soft);">${emptyMsg}</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:3em; color:var(--admin-ink-soft);">${emptyMsg}</td></tr>`;
         return;
       }
 
@@ -45,11 +45,8 @@
         const nameStr = c.name || "Customer";
         const initials = window.Formatters ? window.Formatters.getInitials(nameStr) : "CU";
         const isActive = c.is_active !== false;
-        const isVerified = c.email_verified === true;
         const statusLabel = isActive ? "Active" : "Blocked";
         const statusPillClass = isActive ? "success" : "alert";
-        const verifyLabel = isVerified ? "Verified" : "Not Verified";
-        const verifyPillClass = isVerified ? "success" : "alert";
         const createdDate = c.created_at ? c.created_at.split('T')[0] : 'N/A';
 
         return `
@@ -65,7 +62,6 @@
             </td>
             <td>${window.Formatters.escapeHTML(c.email || '')}</td>
             <td>${c.phone ? window.Formatters.escapeHTML(c.phone) : 'N/A'}</td>
-            <td><span class="status-pill ${verifyPillClass}">${verifyLabel}</span></td>
             <td><strong>${c.order_count || 0}</strong> orders</td>
             <td style="font-weight:600;">${window.Formatters.formatINR(c.total_spent || 0)}</td>
             <td><span class="status-pill ${statusPillClass}">${statusLabel}</span></td>
@@ -78,7 +74,7 @@
       }).join("");
     } catch (err) {
       console.error("Failed to load admin customers list:", err);
-      tableBody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:2em; color:var(--admin-danger);">Failed to load customers from server.</td></tr>`;
+      tableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:2em; color:var(--admin-danger);">Failed to load customers from server.</td></tr>`;
     }
   }
 

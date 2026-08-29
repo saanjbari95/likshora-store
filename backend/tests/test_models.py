@@ -64,13 +64,11 @@ def test_user_model_instantiation(app):
         phone="+919876543210",
         role="customer",
         is_active=True,
-        email_verified=False,
     )
     assert user.name == "Test Customer"
     assert user.email == "customer@example.com"
     assert user.role == "customer"
     assert user.is_active is True
-    assert user.email_verified is False
 
 
 def test_product_model_instantiation(app):

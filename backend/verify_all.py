@@ -13,10 +13,6 @@ try:
     print(f"Updated {cur.rowcount} users in auth.users")
     conn.commit()
     
-    cur.execute("UPDATE users SET email_verified = true WHERE email_verified = false;")
-    print(f"Updated {cur.rowcount} users in public.users")
-    conn.commit()
-    
     cur.close()
     conn.close()
 except Exception as e:

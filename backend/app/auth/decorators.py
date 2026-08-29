@@ -66,7 +66,6 @@ def require_auth(f):
                         name="Admin Karan",
                         role="admin",
                         is_active=True,
-                        email_verified=True,
                     )
                     db.session.add(admin_user)
                     db.session.commit()

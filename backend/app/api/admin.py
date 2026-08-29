@@ -77,7 +77,6 @@ def serialize_admin_customer(user: User, total_spent: float = 0.0, order_count: 
         "phone": user.phone,
         "role": user.role,
         "is_active": user.is_active,
-        "email_verified": user.email_verified,
         "order_count": order_count,
         "total_spent": total_spent,
         "created_at": user.created_at.isoformat() if user.created_at else None,

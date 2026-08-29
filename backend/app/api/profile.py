@@ -20,7 +20,6 @@ def get_profile():
             "phone": user.phone,
             "role": user.role,
             "is_active": user.is_active,
-            "email_verified": user.email_verified,
             "created_at": user.created_at.isoformat() if user.created_at else None,
             "updated_at": user.updated_at.isoformat() if user.updated_at else None,
         }
@@ -65,7 +64,6 @@ def update_profile():
             "phone": user.phone,
             "role": user.role,
             "is_active": user.is_active,
-            "email_verified": user.email_verified,
             "updated_at": user.updated_at.isoformat() if user.updated_at else None,
         }
     }), 200

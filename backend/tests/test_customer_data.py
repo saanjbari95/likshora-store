@@ -34,7 +34,6 @@ def test_setup(app):
             phone="9876543210",
             role="customer",
             is_active=True,
-            email_verified=True,
         )
         # Create Customer B
         user_b = User(
@@ -44,7 +43,6 @@ def test_setup(app):
             phone="9876543211",
             role="customer",
             is_active=True,
-            email_verified=True,
         )
         # Create Admin
         admin_user = User(
@@ -54,7 +52,6 @@ def test_setup(app):
             phone="9876543212",
             role="admin",
             is_active=True,
-            email_verified=True,
         )
         db.session.add_all([user_a, user_b, admin_user])
         db.session.commit()

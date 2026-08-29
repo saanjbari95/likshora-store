@@ -42,7 +42,6 @@ def test_complete_signup_and_db_persistence(client, app, monkeypatch):
         assert user.name == "Rahul Sharma"
         assert user.phone == "9876543210"
         assert user.role == "customer"
-        assert user.email_verified is True
         assert user.password_hash is None  # Password NOT stored in app database!
 
 
@@ -84,7 +83,6 @@ def test_login_uses_same_supabase_uuid(client, app, monkeypatch):
             phone="9876543299",
             role="customer",
             is_active=True,
-            email_verified=True,
         )
         db.session.add(user)
         db.session.commit()

@@ -57,7 +57,6 @@ def test_protected_route_with_customer_token(client, app, monkeypatch):
             email="customer@example.com",
             role="customer",
             is_active=True,
-            email_verified=True,
         )
         db.session.add(customer)
         db.session.commit()
