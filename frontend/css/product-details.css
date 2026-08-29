@@ -28,6 +28,7 @@
   background: var(--sand-deep);
   border: 1px solid var(--stone);
   box-shadow: 0 4px 14px rgba(52,11,16,.08);
+  transform: translateZ(0);
 }
 .pdp-main-image img {
   width: 100%;
@@ -35,9 +36,12 @@
   object-fit: cover;
   object-position: top center;
   transition: transform .4s var(--ease);
+  will-change: transform;
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 .pdp-main-image:hover img {
-  transform: scale(1.03);
+  transform: scale(1.03) translateZ(0);
 }
 
 .thumbnail-strip {

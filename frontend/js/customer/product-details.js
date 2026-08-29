@@ -27,39 +27,8 @@
     return params.get("id") || "CWPTK01";
   }
 
-  async function loadProductDetails() {
-    const productId = getProductIdFromURL();
-    if (window.ProductAPI && window.ProductAPI.getProductById) {
-      try {
-        const res = await window.ProductAPI.getProductById(productId);
-        if (res.success && res.data) {
-          currentProduct = res.data;
-        }
-      } catch (err) {
-        console.warn("Could not fetch product details from API, using fallback:", err);
-      }
-    }
-
-    if (!currentProduct) {
-      currentProduct = PRODUCTS.find(function(p) { return String(p.id).trim() === String(productId).trim(); }) || null;
-    }
-
-    if (!currentProduct) {
-      currentProduct = DEFAULT_EXTENDED_PRODUCTS[0];
-    }
-
-    // Resolve images gallery fallback from default products if missing or single-image
-    const fallbackProd = DEFAULT_EXTENDED_PRODUCTS.find(function(p) {
-      return String(p.id).trim() === String(productId).trim() ||
-        (currentProduct.sku && String(p.id).trim() === String(currentProduct.sku).slice(0, 4)) ||
-        p.name === currentProduct.name;
-    });
-
-    if (fallbackProd && fallbackProd.images && fallbackProd.images.length > 0) {
-      if (!currentProduct.images || !Array.isArray(currentProduct.images) || currentProduct.images.length === 0) {
-        currentProduct.images = fallbackProd.images;
-      }
-    }
+  function renderProductUI() {
+    if (!currentProduct) return;
 
     const sellingPrice = currentProduct.selling_price !== undefined ? currentProduct.selling_price : currentProduct.price;
     const listPrice = currentProduct.list_price !== undefined ? currentProduct.list_price : currentProduct.was;
@@ -141,8 +110,6 @@
 
     let activeImageIndex = 0;
     const galleryControls = document.getElementById("pdpGalleryControls");
-    const navPrev = document.getElementById("pdpNavPrev");
-    const navNext = document.getElementById("pdpNavNext");
 
     function updateMainImage(index) {
       if (galleryImages.length === 0) return;
@@ -150,11 +117,13 @@
       const targetSrc = galleryImages[activeImageIndex];
 
       if (mainImg) {
-        mainImg.style.opacity = "0.2";
-        setTimeout(function() {
-          mainImg.src = targetSrc;
-          mainImg.style.opacity = "1";
-        }, 100);
+        if (mainImg.src !== targetSrc) {
+          const tempImg = new Image();
+          tempImg.onload = function() {
+            mainImg.src = targetSrc;
+          };
+          tempImg.src = targetSrc;
+        }
       }
 
       if (thumbStrip) {
@@ -179,7 +148,7 @@
         thumbStrip.innerHTML = galleryImages.map(function(src, index) {
           return `
             <button type="button" class="thumb-btn ${index === 0 ? 'active' : ''}" data-index="${index}" aria-label="View Image ${index + 1}">
-              <img src="${src}" alt="Thumbnail ${index + 1}">
+              <img src="${src}" alt="Thumbnail ${index + 1}" loading="lazy" decoding="async">
             </button>
           `;
         }).join("");
@@ -200,8 +169,50 @@
         }
       };
     }
+  }
 
+  async function loadProductDetails() {
+    const productId = getProductIdFromURL();
+
+    // 1. Instant Cache-First Lookup & Render
+    currentProduct = PRODUCTS.find(function(p) { return String(p.id).trim() === String(productId).trim(); }) || null;
+    if (!currentProduct) {
+      currentProduct = DEFAULT_EXTENDED_PRODUCTS.find(function(p) { return String(p.id).trim() === String(productId).trim(); }) || DEFAULT_EXTENDED_PRODUCTS[0];
+    }
+
+    // Resolve images gallery fallback from default products if missing or single-image
+    const fallbackProd = DEFAULT_EXTENDED_PRODUCTS.find(function(p) {
+      return String(p.id).trim() === String(productId).trim() ||
+        (currentProduct && currentProduct.sku && String(p.id).trim() === String(currentProduct.sku).slice(0, 4)) ||
+        (currentProduct && p.name === currentProduct.name);
+    });
+
+    if (fallbackProd && fallbackProd.images && fallbackProd.images.length > 0) {
+      if (!currentProduct.images || !Array.isArray(currentProduct.images) || currentProduct.images.length === 0) {
+        currentProduct.images = fallbackProd.images;
+      }
+    }
+
+    renderProductUI();
     renderRelatedProducts();
+
+    // 2. Background Revalidation from API
+    if (window.ProductAPI && window.ProductAPI.getProductById) {
+      try {
+        const res = await window.ProductAPI.getProductById(productId);
+        if (res.success && res.data) {
+          currentProduct = res.data;
+          if (fallbackProd && fallbackProd.images && fallbackProd.images.length > 0) {
+            if (!currentProduct.images || !Array.isArray(currentProduct.images) || currentProduct.images.length === 0) {
+              currentProduct.images = fallbackProd.images;
+            }
+          }
+          renderProductUI();
+        }
+      } catch (err) {
+        console.warn("Could not fetch product details from API, using cached data:", err);
+      }
+    }
   }
 
   let allProductsList = PRODUCTS;

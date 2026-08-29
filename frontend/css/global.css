@@ -263,11 +263,14 @@ button { font-family: inherit; cursor: pointer; }
 .marquee-track {
   display: flex; width: max-content; gap: 1em; padding: 2em 1em;
   animation: marqueeScroll 42s linear infinite;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
 }
 .marquee-section:hover .marquee-track { animation-play-state: paused; }
 .marquee-slot { flex: 0 0 auto; width: 240px; aspect-ratio: 1600 / 2000; border-radius: var(--radius-md); overflow: hidden; }
 .marquee-slot img { width: 100%; height: 100%; object-fit: cover; object-position: center; border-radius: var(--radius-md); }
-@keyframes marqueeScroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes marqueeScroll { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
 
 /* ---------- Features ---------- */
 .features {

@@ -4,10 +4,11 @@
    ========================================================= */
 
 (function() {
-  let liveProducts = [];
+  const initialCache = window.StorageUtils ? window.StorageUtils.readJSON(window.RV_CONFIG ? window.RV_CONFIG.STORAGE_KEYS.PRODUCTS : "rv_products", []) : [];
+  let liveProducts = (Array.isArray(initialCache) && initialCache.length > 0) ? initialCache : ((window.RV_CONFIG && window.RV_CONFIG.DEFAULT_PRODUCTS) ? window.RV_CONFIG.DEFAULT_PRODUCTS : []);
   let cart = window.StorageUtils ? window.StorageUtils.readJSON("rv_cart", []) : [];
   let checkoutContext = null;
-  let currentUser = window.StorageUtils ? window.StorageUtils.readJSON(window.RV_CONFIG.STORAGE_KEYS.USER, null) : null;
+  let currentUser = window.StorageUtils ? window.StorageUtils.readJSON(window.RV_CONFIG ? window.RV_CONFIG.STORAGE_KEYS.USER : "rv_current_user", null) : null;
   let activeCategory = "all";
   const cardQuantities = {};
 
@@ -514,6 +515,8 @@
     renderCart();
     initHeroSlider();
     initCarouselNav();
+    renderProducts();
+    renderBestCollection();
 
     fetchProductsFromAPI().then(function() {
       renderProducts();

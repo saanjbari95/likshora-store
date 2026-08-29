@@ -16,6 +16,9 @@
 <link rel="stylesheet" href="css/responsive.css">
 <link rel="stylesheet" href="css/products.css">
 <link rel="stylesheet" href="css/home.css">
+
+<!-- Preload Priority LCP Asset -->
+<link rel="preload" as="image" href="assets/images/hero-slide-1.jpg" fetchpriority="high">
 </head>
 <body>
 
@@ -216,7 +219,6 @@
       <div class="marquee-slot"><img src="assets/images/IMG_3122.JPG.jpeg" alt="Likshora Collection 1" loading="lazy" decoding="async"></div>
       <div class="marquee-slot"><img src="assets/images/IMG_3160.JPG.jpeg" alt="Likshora Collection 2" loading="lazy" decoding="async"></div>
       <div class="marquee-slot"><img src="assets/images/IMG_3161.JPG.jpeg" alt="Likshora Collection 3" loading="lazy" decoding="async"></div>
-      <div class="marquee-slot"><img src="assets/images/IMG_3162.JPG.jpeg" alt="Likshora Collection 4" loading="lazy" decoding="async"></div>
       <div class="marquee-slot"><img src="assets/images/IMG_3163.JPG.jpeg" alt="Likshora Collection 5" loading="lazy" decoding="async"></div>
       <div class="marquee-slot"><img src="assets/images/IMG_3174.JPG.jpeg" alt="Likshora Collection 6" loading="lazy" decoding="async"></div>
       <div class="marquee-slot"><img src="assets/images/IMG_3186.JPG.jpeg" alt="Likshora Collection 7" loading="lazy" decoding="async"></div>
@@ -893,23 +895,23 @@
 
 
 <!-- Modular JavaScript Infrastructure -->
-<script src="js/config.js"></script>
-<script src="js/utils/storage.js"></script>
-<script src="js/utils/formatters.js"></script>
-<script src="js/utils/validation.js"></script>
-<script src="js/utils/helpers.js"></script>
-<script src="js/components/toast.js"></script>
-<script src="js/components/modal.js"></script>
-<script src="js/components/loader.js"></script>
-<script src="js/components/pagination.js"></script>
-<script src="js/components/navbar.js"></script>
-<script src="js/components/footer.js"></script>
-<script src="js/auth/login.js"></script>
-<script src="js/auth/signup.js"></script>
+<script defer src="js/config.js"></script>
+<script defer src="js/utils/storage.js"></script>
+<script defer src="js/utils/formatters.js"></script>
+<script defer src="js/utils/validation.js"></script>
+<script defer src="js/utils/helpers.js"></script>
+<script defer src="js/components/toast.js"></script>
+<script defer src="js/components/modal.js"></script>
+<script defer src="js/components/loader.js"></script>
+<script defer src="js/components/pagination.js"></script>
+<script defer src="js/components/navbar.js"></script>
+<script defer src="js/components/footer.js"></script>
+<script defer src="js/auth/login.js"></script>
+<script defer src="js/auth/signup.js"></script>
 
 <!-- Products Discovery Controller & API -->
-<script src="js/api/api.js"></script>
-<script src="js/api/product-api.js"></script>
-<script src="js/customer/home.js"></script>
+<script defer src="js/api/api.js"></script>
+<script defer src="js/api/product-api.js"></script>
+<script defer src="js/customer/home.js"></script>
 </body>
 </html>

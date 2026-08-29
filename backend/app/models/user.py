@@ -16,7 +16,6 @@ class User(db.Model, TimestampMixin):
     phone = db.Column(db.String(20), nullable=True)
     password_hash = db.Column(db.String(255), nullable=True)
     role = db.Column(db.String(20), default="customer", nullable=False)
-    is_verified = db.Column(db.Boolean, default=False, nullable=False)
     status = db.Column(db.String(20), default="Active", nullable=False)
 
     # Relationships
@@ -34,6 +33,10 @@ class User(db.Model, TimestampMixin):
             kwargs["id"] = kwargs["supabase_uid"]
         if "phone" not in kwargs or kwargs["phone"] is None:
             kwargs["phone"] = ""
+        if "email_verified" in kwargs:
+            self._email_verified = bool(kwargs.pop("email_verified"))
+        if "is_verified" in kwargs:
+            self._is_verified = bool(kwargs.pop("is_verified"))
         super().__init__(**kwargs)
 
     @property
@@ -46,11 +49,19 @@ class User(db.Model, TimestampMixin):
 
     @property
     def email_verified(self) -> bool:
-        return self.is_verified
+        return getattr(self, "_email_verified", True)
 
     @email_verified.setter
     def email_verified(self, value: bool):
-        self.is_verified = bool(value)
+        self._email_verified = bool(value)
+
+    @property
+    def is_verified(self) -> bool:
+        return getattr(self, "_is_verified", True)
+
+    @is_verified.setter
+    def is_verified(self, value: bool):
+        self._is_verified = bool(value)
 
     def __repr__(self):
         return f"<User {self.email} ({self.status})>"

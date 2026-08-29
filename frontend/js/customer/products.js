@@ -112,35 +112,12 @@
     return list;
   }
 
-  async function renderGrid() {
-    const grid = document.getElementById("productGrid");
-    const countEl = document.getElementById("resultsCount");
-    if (!grid) return;
-
-    if (window.Loader) window.Loader.show(grid);
-
+  function drawItems(productsToDraw, countEl, grid) {
     const queryParams = getQueryParams();
     const categoryFilter = document.getElementById("categoryFilter") ? document.getElementById("categoryFilter").value : (queryParams.category || "all");
     const sortValue = document.getElementById("sortSelect") ? document.getElementById("sortSelect").value : (queryParams.sort || "featured");
 
-    let fetchedProducts = globalFetchedProducts;
-    if (window.ProductAPI && window.ProductAPI.getProducts) {
-      try {
-        const res = await window.ProductAPI.getProducts({ category: categoryFilter, sort: sortValue });
-        if (res.success && res.data) {
-          if (Array.isArray(res.data)) {
-            globalFetchedProducts = res.data;
-          } else if (Array.isArray(res.data.products)) {
-            globalFetchedProducts = res.data.products;
-          }
-          fetchedProducts = globalFetchedProducts;
-        }
-      } catch (err) {
-        console.warn("Could not fetch products from REST API, using fallback:", err);
-      }
-    }
-
-    let items = fetchedProducts.slice();
+    let items = productsToDraw.slice();
     if (categoryFilter !== "all") {
       const catFiltered = items.filter(function (p) {
         if (p.category) return p.category === categoryFilter;
@@ -176,6 +153,39 @@
 
     const pagEl = document.getElementById("paginationContainer");
     if (pagEl) pagEl.innerHTML = "";
+  }
+
+  async function renderGrid() {
+    const grid = document.getElementById("productGrid");
+    const countEl = document.getElementById("resultsCount");
+    if (!grid) return;
+
+    // Draw cached data immediately with 0ms waiting latency
+    if (globalFetchedProducts && globalFetchedProducts.length > 0) {
+      drawItems(globalFetchedProducts, countEl, grid);
+    } else if (window.Loader) {
+      window.Loader.show(grid);
+    }
+
+    const queryParams = getQueryParams();
+    const categoryFilter = document.getElementById("categoryFilter") ? document.getElementById("categoryFilter").value : (queryParams.category || "all");
+    const sortValue = document.getElementById("sortSelect") ? document.getElementById("sortSelect").value : (queryParams.sort || "featured");
+
+    if (window.ProductAPI && window.ProductAPI.getProducts) {
+      try {
+        const res = await window.ProductAPI.getProducts({ category: categoryFilter, sort: sortValue });
+        if (res.success && res.data) {
+          if (Array.isArray(res.data)) {
+            globalFetchedProducts = res.data;
+          } else if (Array.isArray(res.data.products)) {
+            globalFetchedProducts = res.data.products;
+          }
+          drawItems(globalFetchedProducts, countEl, grid);
+        }
+      } catch (err) {
+        console.warn("Could not fetch products from REST API, using fallback:", err);
+      }
+    }
   }
 
   const cardQuantities = {};

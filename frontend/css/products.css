@@ -365,7 +365,9 @@
   max-height: 480px;
   object-fit: contain;
   border-radius: 13px;
-  transition: opacity .3s var(--ease);
+  will-change: transform;
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 .thumbnail-strip {
