@@ -6,12 +6,12 @@
 
 (function() {
   const CURRENT_USER_KEY = "rv_current_user";
-  const ADDRESSES_KEY = "rv_addresses";
+  let currentUser = window.StorageUtils ? window.StorageUtils.readJSON(CURRENT_USER_KEY, null) : null;
+  const ADDRESSES_KEY = currentUser && currentUser.email ? "rv_addresses_" + currentUser.email : "rv_addresses";
   const ORDERS_KEY = "rv_orders";
   const REVIEWS_KEY = "rv_reviews";
   const WISHLIST_KEY = "rv_wishlist";
 
-  let currentUser = window.StorageUtils ? window.StorageUtils.readJSON(CURRENT_USER_KEY, null) : null;
   let addresses = window.StorageUtils ? window.StorageUtils.readJSON(ADDRESSES_KEY, []) : [];
   let orders = window.StorageUtils ? window.StorageUtils.readJSON(ORDERS_KEY, []) : [];
   let reviews = window.StorageUtils ? window.StorageUtils.readJSON(REVIEWS_KEY, []) : [];

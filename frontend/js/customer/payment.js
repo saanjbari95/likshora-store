@@ -42,7 +42,7 @@ window.PaymentProviderSimulation = (function () {
       const buyNowItem = window.StorageUtils ? window.StorageUtils.readJSON("rv_buy_now_item", null) : null;
       if (buyNowItem) {
         const currentUser = window.StorageUtils ? window.StorageUtils.readJSON("rv_current_user", null) : null;
-        const savedAddrs = window.StorageUtils ? window.StorageUtils.readJSON("rv_addresses", []) : [];
+        const savedAddrs = window.StorageUtils ? window.StorageUtils.readJSON(currentUser && currentUser.email ? "rv_addresses_" + currentUser.email : "rv_addresses", []) : [];
         const userAddr = savedAddrs.find(function(a) { return a.isDefault; }) || savedAddrs[0] || { recipient: currentUser ? currentUser.name : "Customer", street: "", city: "", state: "", pincode: "" };
         checkoutInfo = {
           contact: { name: currentUser ? currentUser.name : "Customer", email: currentUser ? currentUser.email : "", phone: currentUser ? currentUser.phone : "" },

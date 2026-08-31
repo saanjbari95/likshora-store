@@ -13,11 +13,10 @@
   let selectedShippingFee = 0;
 
   function loadCustomerAddresses() {
-    let saved = window.StorageUtils ? window.StorageUtils.readJSON("rv_addresses", []) : [];
-    if ((!saved || saved.length === 0) && currentUser && currentUser.email) {
-      saved = window.StorageUtils ? window.StorageUtils.readJSON("rv_addresses_" + currentUser.email, []) : [];
+    if (currentUser && currentUser.email && window.StorageUtils) {
+      return window.StorageUtils.readJSON("rv_addresses_" + currentUser.email, []) || [];
     }
-    return Array.isArray(saved) ? saved : [];
+    return window.StorageUtils ? window.StorageUtils.readJSON("rv_addresses", []) : [];
   }
 
   let addresses = loadCustomerAddresses();
@@ -249,9 +248,10 @@
 
         addresses.push(newAddr);
         if (window.StorageUtils) {
-          window.StorageUtils.writeJSON("rv_addresses", addresses);
           if (currentUser && currentUser.email) {
             window.StorageUtils.writeJSON("rv_addresses_" + currentUser.email, addresses);
+          } else {
+            window.StorageUtils.writeJSON("rv_addresses", addresses);
           }
         }
         selectedAddressId = newAddr.id;
