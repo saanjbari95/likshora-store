@@ -68,6 +68,10 @@ class Config:
     SQLALCHEMY_ENGINE_OPTIONS = {
         "pool_pre_ping": True,
         "pool_recycle": 300,
+        "pool_timeout": 20,         # Wait max 20s for a connection from pool before failing
+        "connect_args": {
+            "connect_timeout": 10,  # TCP connection timeout in seconds
+        },
     }
 
     # Supabase Platform Credentials

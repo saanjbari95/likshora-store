@@ -30,14 +30,28 @@ def signup():
         raise APIException("Name is required", status_code=400, code="VALIDATION_ERROR")
 
     # Check if user email or phone already exists locally in DB
-    existing_user = User.query.filter_by(email=email).first()
-    if existing_user:
-        raise APIException("User with this email already exists", status_code=400, code="EMAIL_EXISTS")
+    try:
+        existing_user = User.query.filter_by(email=email).first()
+        if existing_user:
+            raise APIException("User with this email already exists", status_code=400, code="EMAIL_EXISTS")
 
-    if phone:
-        existing_phone = User.query.filter(User.phone == phone, User.phone != "").first()
-        if existing_phone:
-            raise APIException("User with this phone number already exists", status_code=400, code="PHONE_EXISTS")
+        if phone:
+            existing_phone = User.query.filter(User.phone == phone, User.phone != "").first()
+            if existing_phone:
+                raise APIException("User with this phone number already exists", status_code=400, code="PHONE_EXISTS")
+    except APIException:
+        raise
+    except Exception as exc:
+        db.session.rollback()
+        try:
+            current_app.logger.error(f"Database error during signup pre-check for {email}: {exc}", exc_info=True)
+        except Exception:
+            pass
+        raise APIException(
+            "Service temporarily unavailable. Please try again in a moment.",
+            status_code=503,
+            code="SERVICE_UNAVAILABLE",
+        )
 
     # Call Supabase Auth Signup
     supabase_response = supabase_auth.signup(
@@ -56,9 +70,21 @@ def signup():
         raise APIException("Failed to obtain Auth User UUID from Supabase", status_code=500, code="SUPABASE_ERROR")
 
     # Create or update local user profile record cleanly in PostgreSQL
-    user = User.query.filter(
-        or_(User.id == supabase_uid, User.supabase_uid == supabase_uid, User.email == email)
-    ).first()
+    try:
+        user = User.query.filter(
+            or_(User.id == supabase_uid, User.supabase_uid == supabase_uid, User.email == email)
+        ).first()
+    except Exception as exc:
+        db.session.rollback()
+        try:
+            current_app.logger.error(f"Database error during signup user lookup for {email}: {exc}", exc_info=True)
+        except Exception:
+            pass
+        raise APIException(
+            "Service temporarily unavailable. Please try again in a moment.",
+            status_code=503,
+            code="SERVICE_UNAVAILABLE",
+        )
     if not user:
         user = User(
             id=supabase_uid,
@@ -129,7 +155,19 @@ def login():
     if not password:
         raise APIException("Password is required", status_code=400, code="VALIDATION_ERROR")
 
-    user = User.query.filter_by(email=email).first()
+    try:
+        user = User.query.filter_by(email=email).first()
+    except Exception as exc:
+        db.session.rollback()
+        try:
+            current_app.logger.error(f"Database error during login user lookup for {email}: {exc}", exc_info=True)
+        except Exception:
+            pass
+        raise APIException(
+            "Service temporarily unavailable. Please try again in a moment.",
+            status_code=503,
+            code="SERVICE_UNAVAILABLE",
+        )
 
     if user and not user.is_active:
         try:
@@ -158,9 +196,21 @@ def login():
     supabase_uid = supabase_user_info.get("id")
 
     if not user and supabase_uid:
-        user = User.query.filter(
-            or_(User.supabase_uid == supabase_uid, User.id == supabase_uid, User.email == email)
-        ).first()
+        try:
+            user = User.query.filter(
+                or_(User.supabase_uid == supabase_uid, User.id == supabase_uid, User.email == email)
+            ).first()
+        except Exception as exc:
+            db.session.rollback()
+            try:
+                current_app.logger.error(f"Database error during login Supabase UID lookup for {email}: {exc}", exc_info=True)
+            except Exception:
+                pass
+            raise APIException(
+                "Service temporarily unavailable. Please try again in a moment.",
+                status_code=503,
+                code="SERVICE_UNAVAILABLE",
+            )
 
     if not user:
         user_metadata = supabase_user_info.get("user_metadata") or {}
