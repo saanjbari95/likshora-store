@@ -1,0 +1,33 @@
+name: Keep Render Backend Alive
+
+# Ping the Render backend health endpoint every 5 minutes to prevent
+# the free-tier service from going to sleep (which causes 500 errors on
+# the first request after the backend wakes from idle).
+#
+# GitHub Actions cron minimum interval is 5 minutes.
+# Note: GitHub Actions cron is slightly imprecise — expect 5-15 min intervals.
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # every 5 minutes
+  workflow_dispatch:           # allow manual trigger from GitHub UI
+
+jobs:
+  keep-alive:
+    name: Ping Backend Health
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - name: Ping Render Health Endpoint
+        run: |
+          echo "Pinging ${{ vars.RENDER_BACKEND_URL }}/api/v1/health ..."
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            --max-time 30 \
+            "${{ vars.RENDER_BACKEND_URL }}/api/v1/health" || echo "000")
+          echo "Response status: $STATUS"
+          if [ "$STATUS" = "200" ]; then
+            echo "✅ Backend is alive"
+          else
+            echo "⚠️  Backend returned $STATUS (may be waking up)"
+          fi
