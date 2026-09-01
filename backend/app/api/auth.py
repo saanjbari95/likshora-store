@@ -1,6 +1,8 @@
 import uuid
 from datetime import datetime, timezone
 from flask import jsonify, request, g, current_app
+from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 from app.api import api_v1
 from app.auth.supabase_client import supabase_auth
 from app.auth.utils import (
@@ -54,7 +56,9 @@ def signup():
         raise APIException("Failed to obtain Auth User UUID from Supabase", status_code=500, code="SUPABASE_ERROR")
 
     # Create or update local user profile record cleanly in PostgreSQL
-    user = User.query.filter((User.id == supabase_uid) | (User.supabase_uid == supabase_uid) | (User.email == email)).first()
+    user = User.query.filter(
+        or_(User.id == supabase_uid, User.supabase_uid == supabase_uid, User.email == email)
+    ).first()
     if not user:
         user = User(
             id=supabase_uid,
@@ -75,13 +79,31 @@ def signup():
 
     try:
         db.session.commit()
+    except IntegrityError as exc:
+        db.session.rollback()
+        try:
+            current_app.logger.warning(f"IntegrityError during signup for {email}: {exc}")
+        except Exception:
+            pass
+        # This typically means a duplicate email/phone constraint violation;
+        # the Supabase user was created but the local profile already exists.
+        # Treat it as an existing-account scenario rather than a 500.
+        raise APIException(
+            "An account with this email or phone number already exists.",
+            status_code=400,
+            code="EMAIL_EXISTS",
+        )
     except Exception as exc:
         db.session.rollback()
         try:
-            current_app.logger.error(f"Failed to save customer profile: {str(exc)}", exc_info=True)
+            current_app.logger.error(f"Failed to save customer profile: {exc}", exc_info=True)
         except Exception:
             pass
-        raise APIException("Failed to save customer profile: " + str(exc), status_code=500, code="DATABASE_ERROR")
+        raise APIException(
+            "Failed to save your profile. Please try again.",
+            status_code=500,
+            code="DATABASE_ERROR",
+        )
 
     return jsonify({
         "success": True,
@@ -136,7 +158,9 @@ def login():
     supabase_uid = supabase_user_info.get("id")
 
     if not user and supabase_uid:
-        user = User.query.filter((User.supabase_uid == supabase_uid) | (User.id == supabase_uid) | (User.email == email)).first()
+        user = User.query.filter(
+            or_(User.supabase_uid == supabase_uid, User.id == supabase_uid, User.email == email)
+        ).first()
 
     if not user:
         user_metadata = supabase_user_info.get("user_metadata") or {}
@@ -152,13 +176,24 @@ def login():
         try:
             db.session.add(user)
             db.session.commit()
+        except IntegrityError as exc:
+            db.session.rollback()
+            try:
+                current_app.logger.warning(f"IntegrityError creating local user during login for {email}: {exc}")
+            except Exception:
+                pass
+            user = User.query.filter(
+                or_(User.supabase_uid == supabase_uid, User.email == email)
+            ).first()
         except Exception as exc:
             db.session.rollback()
             try:
                 current_app.logger.warning(f"Error creating local user profile during login: {exc}")
             except Exception:
                 pass
-            user = User.query.filter((User.supabase_uid == supabase_uid) | (User.email == email)).first()
+            user = User.query.filter(
+                or_(User.supabase_uid == supabase_uid, User.email == email)
+            ).first()
     else:
         try:
             if not user.supabase_uid and supabase_uid:

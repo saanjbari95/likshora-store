@@ -71,6 +71,18 @@ class CustomerLoginLog(db.Model):
     user_email = db.Column(db.String(255), nullable=True)
     day_of_week = db.Column(db.String(20), nullable=True)
 
+    def __init__(
+        self,
+        user_id: str | None = None,
+        user_name: str | None = None,
+        user_email: str | None = None,
+        day_of_week: str | None = None,
+    ):
+        self.user_id = user_id
+        self.user_name = user_name
+        self.user_email = user_email
+        self.day_of_week = day_of_week
+
     # Relationship
     user = db.relationship("User", back_populates="login_logs")
 
