@@ -24,7 +24,7 @@ window.RV_CONFIG = {
         return "http://127.0.0.1:5000";
       }
     }
-    return "https://likshora-api.onrender.com";
+    return "https://likshora-store.onrender.com";
   })(),
 
   // ──────────────────────────────────────────────────────────
