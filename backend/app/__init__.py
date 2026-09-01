@@ -33,11 +33,18 @@ def create_app(config_name=None) -> Flask:
     setup_logging(app)
     app.logger.info(f"Starting Likshora Backend in '{config_name}' environment.")
     app.logger.info(f"Supabase Auth Configured: URL={bool(app.config.get('SUPABASE_URL'))}, Key={bool(app.config.get('SUPABASE_ANON_KEY'))}")
+    app.logger.info(f"CORS Origins Count: {len(app.config.get('CORS_ORIGINS', []))}")
 
     # Initialize Extensions
     db.init_app(app)
     migrate.init_app(app, db)
-    cors.init_app(app, resources={r"/api/*": {"origins": app.config.get("CORS_ORIGINS")}}, supports_credentials=True)
+    cors.init_app(
+        app,
+        resources={r"/api/*": {"origins": app.config.get("CORS_ORIGINS")}},
+        supports_credentials=True,
+        vary_header=True,       # Always send Vary: Origin — mobile browsers require this
+        send_wildcard=False,    # Never send Access-Control-Allow-Origin: * with credentials
+    )
     limiter.init_app(app)
 
     # Register Blueprints
@@ -51,8 +58,12 @@ def create_app(config_name=None) -> Flask:
     @app.after_request
     def apply_security_headers(response):
         from flask import request
+        # Skip adding security headers for CORS preflight — Flask-CORS owns those
+        if request.method == "OPTIONS":
+            return response
+
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         if app.config.get("FLASK_ENV") == "production":
@@ -64,6 +75,7 @@ def create_app(config_name=None) -> Flask:
             if any(request.path.startswith(p) for p in public_cache_paths) and "Authorization" not in request.headers:
                 response.headers["Cache-Control"] = "public, max-age=60, s-maxage=120"
         return response
+
 
     # Start keep-alive pinger in production (prevents Render free tier sleep)
     from app.keep_alive import start_keep_alive

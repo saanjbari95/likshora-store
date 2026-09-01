@@ -10,7 +10,7 @@ window.RV_CONFIG = {
   //   • Production  → https://api.likshora.com (custom domain on Render)
   //                    OR https://likshora-api.onrender.com (Render default)
   // ──────────────────────────────────────────────────────────
-  API_BASE_URL: (function() {
+  API_BASE_URL: (function () {
     if (typeof window !== "undefined") {
       if (window.ENV_API_BASE_URL) return window.ENV_API_BASE_URL.replace(/\/+$/, "");
       const metaTag = document.querySelector('meta[name="api-base-url"]');
@@ -18,14 +18,11 @@ window.RV_CONFIG = {
       try {
         const storedOverride = localStorage.getItem("rv_api_base_url");
         if (storedOverride) return storedOverride.replace(/\/+$/, "");
-      } catch (e) {}
-      const host = window.location.hostname;
-      if (host === "localhost" || host === "127.0.0.1") {
-        return "http://127.0.0.1:5000";
-      }
+      } catch (e) { }
     }
     return "https://likshora-store.onrender.com";
   })(),
+
 
   // ──────────────────────────────────────────────────────────
   // Razorpay Publishable Key (safe to expose in frontend)
