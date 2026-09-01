@@ -120,6 +120,17 @@ class SupabaseAuthClient:
                         )
 
                     if "already" in msg.lower() or "exists" in msg.lower() or "registered" in msg.lower() or "user_already_exists" in err_code_str:
+                        # The user was previously registered in Supabase (e.g. from a prior
+                        # signup attempt that crashed before saving the local DB profile).
+                        # Fetch the existing Supabase user so auth.py can create the local
+                        # profile and complete the registration flow transparently.
+                        existing = self._get_admin_user_by_email(email)
+                        if existing and isinstance(existing, dict) and existing.get("id"):
+                            try:
+                                current_app.logger.info(f"Supabase user already exists for {email}; recovering local profile.")
+                            except Exception:
+                                pass
+                            return {"user": existing}
                         raise APIException("User with this email already exists", status_code=400, code="EMAIL_EXISTS")
 
                     raise APIException(msg, status_code=res.status_code if res.status_code < 500 else 400, code="SUPABASE_SIGNUP_ERROR")
@@ -188,27 +199,54 @@ class SupabaseAuthClient:
                 pass
             raise APIException(f"Signup processing failed: {str(exc)}", status_code=400, code="SIGNUP_FAILED")
 
-    def _confirm_user_by_email(self, email: str) -> bool:
-        """Auto-confirm user email using service role key if available."""
+    def _get_admin_user_by_email(self, email: str) -> dict | None:
+        """Fetch a Supabase Auth user by email via the admin API.
+
+        Returns the user dict (with at least an 'id' key) if found, or None.
+        Used to recover registrations where Supabase has the account but the
+        local DB profile was never saved.
+        """
         if not self.supabase_service_role_key or not self.supabase_url:
-            return False
+            return None
         try:
             url = f"{self.supabase_url.rstrip('/')}/auth/v1/admin/users"
             headers = {
                 "apikey": self.supabase_service_role_key,
                 "Authorization": f"Bearer {self.supabase_service_role_key}",
-                "Content-Type": "application/json",
             }
-            res = self._send_request("GET", url, headers=headers)
+            # Supabase admin users endpoint supports ?email= filter
+            res = self._send_request("GET", url, headers=headers, params={"email": email})
             if res.status_code == 200:
-                users_data = self._safe_json(res)
-                users_list = users_data.get("users") if isinstance(users_data, dict) else (users_data if isinstance(users_data, list) else [])
-                target_user = next((u for u in users_list if isinstance(u, dict) and u.get("email", "").lower() == email.lower()), None)
-                if target_user and target_user.get("id"):
-                    user_id = target_user["id"]
-                    update_url = f"{self.supabase_url.rstrip('/')}/auth/v1/admin/users/{user_id}"
-                    update_res = self._send_request("PUT", update_url, json={"email_confirm": True}, headers=headers)
-                    return update_res.status_code < 400
+                data = self._safe_json(res)
+                users_list = data.get("users") if isinstance(data, dict) else (data if isinstance(data, list) else [])
+                target = next(
+                    (u for u in (users_list or []) if isinstance(u, dict) and u.get("email", "").lower() == email.lower()),
+                    None,
+                )
+                return target
+        except Exception as exc:
+            try:
+                current_app.logger.warning(f"_get_admin_user_by_email lookup failed for {email}: {exc}")
+            except Exception:
+                pass
+        return None
+
+    def _confirm_user_by_email(self, email: str) -> bool:
+        """Auto-confirm user email using service role key if available."""
+        if not self.supabase_service_role_key or not self.supabase_url:
+            return False
+        try:
+            existing = self._get_admin_user_by_email(email)
+            if existing and existing.get("id"):
+                user_id = existing["id"]
+                url = f"{self.supabase_url.rstrip('/')}/auth/v1/admin/users/{user_id}"
+                headers = {
+                    "apikey": self.supabase_service_role_key,
+                    "Authorization": f"Bearer {self.supabase_service_role_key}",
+                    "Content-Type": "application/json",
+                }
+                update_res = self._send_request("PUT", url, json={"email_confirm": True}, headers=headers)
+                return update_res.status_code < 400
         except Exception as exc:
             try:
                 current_app.logger.warning(f"Failed to auto-confirm user email via admin API: {exc}")
