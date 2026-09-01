@@ -1,4 +1,5 @@
 import uuid
+import time
 from datetime import datetime, timezone
 from flask import jsonify, request, g, current_app
 from sqlalchemy import or_
@@ -16,6 +17,27 @@ from app.extensions import db, limiter
 from app.errors import APIException
 
 
+def _db_query(query_fn, retry_delay: float = 2.0):
+    """Execute a DB query callable, retrying once after a short delay on failure.
+
+    Handles transient SQLAlchemy connection errors that occur when Render's
+    free-tier backend wakes from sleep and the DB connection pool re-initialises.
+    All exceptions on the second attempt propagate to the caller.
+    """
+    try:
+        return query_fn()
+    except APIException:
+        raise
+    except Exception:
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+        time.sleep(retry_delay)
+        return query_fn()
+
+
+
 @api_v1.route("/auth/signup", methods=["POST"])
 @limiter.limit("20 per minute")
 def signup():
@@ -30,13 +52,14 @@ def signup():
         raise APIException("Name is required", status_code=400, code="VALIDATION_ERROR")
 
     # Check if user email or phone already exists locally in DB
+    # _db_query retries once after 2s if the connection fails (Render cold start)
     try:
-        existing_user = User.query.filter_by(email=email).first()
+        existing_user = _db_query(lambda: User.query.filter_by(email=email).first())
         if existing_user:
             raise APIException("User with this email already exists", status_code=400, code="EMAIL_EXISTS")
 
         if phone:
-            existing_phone = User.query.filter(User.phone == phone, User.phone != "").first()
+            existing_phone = _db_query(lambda: User.query.filter(User.phone == phone, User.phone != "").first())
             if existing_phone:
                 raise APIException("User with this phone number already exists", status_code=400, code="PHONE_EXISTS")
     except APIException:
@@ -71,9 +94,11 @@ def signup():
 
     # Create or update local user profile record cleanly in PostgreSQL
     try:
-        user = User.query.filter(
+        user = _db_query(lambda: User.query.filter(
             or_(User.id == supabase_uid, User.supabase_uid == supabase_uid, User.email == email)
-        ).first()
+        ).first())
+    except APIException:
+        raise
     except Exception as exc:
         db.session.rollback()
         try:
@@ -156,7 +181,9 @@ def login():
         raise APIException("Password is required", status_code=400, code="VALIDATION_ERROR")
 
     try:
-        user = User.query.filter_by(email=email).first()
+        user = _db_query(lambda: User.query.filter_by(email=email).first())
+    except APIException:
+        raise
     except Exception as exc:
         db.session.rollback()
         try:
@@ -197,9 +224,11 @@ def login():
 
     if not user and supabase_uid:
         try:
-            user = User.query.filter(
+            user = _db_query(lambda: User.query.filter(
                 or_(User.supabase_uid == supabase_uid, User.id == supabase_uid, User.email == email)
-            ).first()
+            ).first())
+        except APIException:
+            raise
         except Exception as exc:
             db.session.rollback()
             try:
