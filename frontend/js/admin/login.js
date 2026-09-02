@@ -12,7 +12,7 @@
     const token = window.StorageUtils ? window.StorageUtils.readJSON("rv_access_token", null) : null;
     const path = window.location.pathname;
 
-    const baseUrl = (window.RV_CONFIG && window.RV_CONFIG.API_BASE_URL ? window.RV_CONFIG.API_BASE_URL : "https://likshora-api.onrender.com").replace(/\/+$/, "");
+    const baseUrl = (window.RV_CONFIG && window.RV_CONFIG.API_BASE_URL ? window.RV_CONFIG.API_BASE_URL : "https://likshora-store.onrender.com").replace(/\/+$/, "");
 
     // Secure all routes containing /admin, blocking unauthenticated access unconditionally
     if (path.includes("/admin") && !path.includes("login")) {
@@ -88,7 +88,7 @@
         return;
       }
 
-      const baseUrl = (window.RV_CONFIG && window.RV_CONFIG.API_BASE_URL ? window.RV_CONFIG.API_BASE_URL : "https://likshora-api.onrender.com").replace(/\/+$/, "");
+      const baseUrl = (window.RV_CONFIG && window.RV_CONFIG.API_BASE_URL ? window.RV_CONFIG.API_BASE_URL : "https://likshora-store.onrender.com").replace(/\/+$/, "");
       
       try {
         let loginUrl = baseUrl + "/api/v1/admin/login";

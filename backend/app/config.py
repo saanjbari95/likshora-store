@@ -25,17 +25,15 @@ def parse_cors_origins(origins_str: str | None) -> list:
     Uses regex matching to avoid raw wildcard '*' conflicts when supports_credentials=True.
     """
     default_origins = [
-        "http://localhost:5500", "http://127.0.0.1:5500",
-        "http://localhost:3000", "http://127.0.0.1:3000",
-        "http://localhost:8000", "http://127.0.0.1:8000",
-        "http://localhost:5000", "http://127.0.0.1:5000",
+        "https://likshora.com", "https://www.likshora.com",
         re.compile(r"https://.*\.vercel\.app"),
         re.compile(r"https://.*\.onrender\.com"),
+        re.compile(r"https://.*\.likshora\.com"),
         "null"
     ]
     if not origins_str:
         return default_origins
-    origins = []
+    origins = list(default_origins)
     for origin in origins_str.split(","):
         o = origin.strip()
         if not o:
@@ -45,11 +43,8 @@ def parse_cors_origins(origins_str: str | None) -> list:
         elif "*" in o:
             pattern = "^" + re.escape(o).replace(r"\*", ".*") + "$"
             origins.append(re.compile(pattern))
-        else:
+        elif o not in origins:
             origins.append(o)
-    for d in default_origins:
-        if d not in origins:
-            origins.append(d)
     return origins
 
 
