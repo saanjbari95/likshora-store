@@ -40,7 +40,7 @@ def create_app(config_name=None) -> Flask:
     migrate.init_app(app, db)
     cors.init_app(
         app,
-        resources={r"/api/*": {"origins": app.config.get("CORS_ORIGINS")}},
+        resources={r"/*": {"origins": app.config.get("CORS_ORIGINS")}},
         supports_credentials=True,
         vary_header=True,       # Always send Vary: Origin — mobile browsers require this
         send_wildcard=False,    # Never send Access-Control-Allow-Origin: * with credentials
@@ -58,7 +58,25 @@ def create_app(config_name=None) -> Flask:
     @app.after_request
     def apply_security_headers(response):
         from flask import request
-        # Skip adding security headers for CORS preflight — Flask-CORS owns those
+
+        # Ensure CORS headers are present on all responses (including error responses)
+        origin = request.headers.get("Origin")
+        if origin and not response.headers.get("Access-Control-Allow-Origin"):
+            cors_origins = app.config.get("CORS_ORIGINS") or []
+            is_allowed = False
+            for allowed in cors_origins:
+                if isinstance(allowed, str):
+                    if allowed == "*" or allowed.lower() == origin.lower():
+                        is_allowed = True
+                        break
+                elif hasattr(allowed, "search") and allowed.search(origin):
+                    is_allowed = True
+                    break
+            if is_allowed:
+                response.headers["Access-Control-Allow-Origin"] = origin
+                response.headers["Access-Control-Allow-Credentials"] = "true"
+                response.headers["Vary"] = "Origin"
+
         if request.method == "OPTIONS":
             return response
 
