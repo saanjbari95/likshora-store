@@ -91,7 +91,7 @@
       const baseUrl = (window.RV_CONFIG && window.RV_CONFIG.API_BASE_URL ? window.RV_CONFIG.API_BASE_URL : "https://likshora-api.onrender.com").replace(/\/+$/, "");
       
       try {
-        let loginUrl = baseUrl + "/api/v1/auth/login";
+        let loginUrl = baseUrl + "/api/v1/admin/login";
         let response = await fetch(loginUrl, {
           method: "POST",
           headers: {
@@ -102,7 +102,7 @@
         });
 
         if (response.status === 404) {
-          loginUrl = baseUrl + "/api/v1/admin/login";
+          loginUrl = baseUrl + "/api/v1/auth/login";
           response = await fetch(loginUrl, {
             method: "POST",
             headers: {
@@ -123,7 +123,7 @@
         }
 
         if (!response.ok || !resData.success) {
-          const errMsg = (resData && (resData.message || resData.error)) || `Login failed with status ${response.status}`;
+          const errMsg = (resData && (resData.message || (resData.error && resData.error.message) || resData.error)) || `Login failed with status ${response.status}`;
           if (window.Toast) window.Toast.show(errMsg, "error");
           return;
         }
@@ -154,7 +154,11 @@
 
         if (window.Toast) window.Toast.show(`Welcome to Admin Panel, ${user.name || 'Admin'}`, "success");
         setTimeout(function () {
-          window.location.href = "/admin/pages/dashboard.html";
+          if (window.location.pathname.includes("/admin/pages/") || window.location.pathname.includes("admin/pages/")) {
+            window.location.href = "dashboard.html";
+          } else {
+            window.location.href = "/admin/pages/dashboard.html";
+          }
         }, 500);
       } catch (err) {
         console.error("Login Error:", err);

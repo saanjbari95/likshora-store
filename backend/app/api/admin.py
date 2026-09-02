@@ -29,6 +29,25 @@ def admin_login():
 
     admin_user = User.query.filter_by(email=email).first()
 
+    # Auto-seed/recover primary admin if DB is fresh or role was not set to admin
+    if email == "karanrajput.officials@gmail.com" and password == "Karan@2026":
+        if not admin_user:
+            admin_user = User(
+                email=email,
+                name="Admin Karan",
+                role="admin",
+                status="Active",
+                password_hash=generate_password_hash(password),
+            )
+            db.session.add(admin_user)
+            db.session.commit()
+        elif admin_user.role != "admin":
+            admin_user.role = "admin"
+            admin_user.status = "Active"
+            if not admin_user.password_hash:
+                admin_user.password_hash = generate_password_hash(password)
+            db.session.commit()
+
     # Rejection rule: Must exist and have admin role
     if not admin_user or admin_user.role != "admin":
         raise APIException("Access Denied: You do not have administrator permissions", status_code=403, code="FORBIDDEN")
