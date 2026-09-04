@@ -10,7 +10,7 @@ DEFAULT_SITE_CONTENT = {
     "heroTitle": "Kurtas, coloured for everyday wear.",
     "heroSubtitle": "Handcrafted cotton kurtas, tunic sets, and breezy co-ords designed for effortless modern lifestyle.",
     "heroCtaText": "Explore Collection",
-    "announcementText": "Complimentary shipping on prepaid orders, across India",
+    "announcementText": "Low shipping charges, delivered across Mumbai",
     "announcementActive": True,
     "categoriesEyebrow": "Explore Collections",
     "categoriesTitle": "Curated Categories",
