@@ -112,6 +112,7 @@ class TestingConfig(Config):
         SQLALCHEMY_DATABASE_URI = normalize_database_url(TEST_DB_URL)
     else:
         SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+        SQLALCHEMY_ENGINE_OPTIONS = {}
 
 
 
