@@ -121,7 +121,27 @@ def create_app(config_name=None) -> Flask:
         if request.method == "GET" and response.status_code == 200:
             public_cache_paths = ("/api/v1/products", "/api/v1/categories", "/api/v1/content", "/api/v1/banners")
             if any(request.path.startswith(p) for p in public_cache_paths) and "Authorization" not in request.headers:
-                response.headers["Cache-Control"] = "public, max-age=60, s-maxage=120"
+                response.headers["Cache-Control"] = "public, max-age=120, stale-while-revalidate=300"
+
+        # Apply Gzip payload compression for JSON responses if supported and payload >= 500 bytes
+        accept_encoding = request.headers.get("Accept-Encoding", "").lower()
+        if (
+            "gzip" in accept_encoding
+            and response.status_code == 200
+            and "Content-Encoding" not in response.headers
+            and response.mimetype in ("application/json", "text/html", "text/css", "application/javascript")
+        ):
+            data = response.get_data()
+            if len(data) >= 500:
+                import gzip
+                compressed_data = gzip.compress(data, compresslevel=6)
+                response.set_data(compressed_data)
+                response.headers["Content-Encoding"] = "gzip"
+                response.headers["Content-Length"] = str(len(compressed_data))
+                existing_vary = response.headers.get("Vary", "")
+                if "Accept-Encoding" not in existing_vary:
+                    response.headers["Vary"] = f"{existing_vary}, Accept-Encoding".strip(", ")
+
         return response
 
 
