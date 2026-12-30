@@ -975,8 +975,23 @@ video {
 
 .hero-content {
   width: min(760px, 92%);
-  padding: 0 0.8em;
+  padding: 3em 1.25em 2.8em;
   box-sizing: border-box;
+}
+
+.hero-content .btn-primary {
+  margin-top: 0.75em;
+}
+
+@media (max-width: 768px) {
+  .hero-content {
+    width: 100%;
+    padding: 2.5em 1.15em 2.4em;
+  }
+  .hero-dots {
+    bottom: 3.1em;
+    right: 1.15em;
+  }
 }
 
 .hero-content h1 {

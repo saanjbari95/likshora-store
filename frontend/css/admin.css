@@ -2389,6 +2389,15 @@ textarea.prod-input {
   }
 }
 
+/* Re-declare mobile single-column shell AFTER max-width: 1200px so the
+   230px sidebar track never squeezes mobile content to the left */
+@media (max-width: 980px) {
+  .admin-app-shell {
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100%;
+  }
+}
+
 @media (max-width: 600px) {
   .wc-hero-list,
   .wc-categories-grid,
