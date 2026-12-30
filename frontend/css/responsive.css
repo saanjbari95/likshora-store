@@ -974,23 +974,52 @@ video {
 }
 
 .hero-content {
-  width: min(760px, 92%);
-  padding: 3em 1.25em 2.8em;
+  width: min(680px, 90%);
+  padding: 3.5em 1.5em 3em;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.55em;
   box-sizing: border-box;
 }
 
+.hero-content .eyebrow,
+.hero-content h1,
+.hero-content .hero-sub {
+  margin: 0;
+}
+
 .hero-content .btn-primary {
-  margin-top: 0.75em;
+  margin-top: 0.65em;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 @media (max-width: 768px) {
   .hero-content {
     width: 100%;
-    padding: 2.5em 1.15em 2.4em;
+    padding: 2.2em 1.15em 3.4em;
+    gap: 0.45em;
   }
   .hero-dots {
-    bottom: 3.1em;
-    right: 1.15em;
+    bottom: 1.25em;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+}
+
+@media (max-width: 360px) {
+  .hero-content {
+    padding: 1.8em 0.95em 3.2em;
+  }
+  .hero-content .btn-primary {
+    padding: 0.78em 1.5em;
+    font-size: 0.76rem;
   }
 }
 

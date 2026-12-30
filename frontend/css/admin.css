@@ -2391,10 +2391,139 @@ textarea.prod-input {
 
 /* Re-declare mobile single-column shell AFTER max-width: 1200px so the
    230px sidebar track never squeezes mobile content to the left */
+.admin-app-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.admin-metrics-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Make every admin table horizontally scrollable on narrow viewports instead of clipped */
+.admin-table-scroll-wrap,
+.dashboard-table-scroll-wrap,
+.order-summary-details-wrapper {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-card:has(> .admin-table) {
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
 @media (max-width: 980px) {
   .admin-app-shell {
     grid-template-columns: minmax(0, 1fr) !important;
     width: 100%;
+  }
+  .admin-sidebar {
+    height: 100vh;
+    height: 100dvh;
+    padding-bottom: calc(1.25em + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+  }
+  .admin-metrics-grid--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dashboard-layout-grid {
+    gap: 0.9em !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-header {
+    padding: 0.6em 0.9em;
+    min-height: 58px;
+    gap: 0.55em;
+  }
+  .admin-header-left {
+    gap: 0.55em;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .admin-header-right {
+    gap: 0.45em;
+    flex: 0 0 auto;
+  }
+  .admin-menu-toggle {
+    min-width: 40px;
+    min-height: 40px;
+    flex-shrink: 0;
+  }
+  .admin-header .icon-btn {
+    min-width: 38px;
+    min-height: 38px;
+    flex-shrink: 0;
+  }
+  .admin-main-content {
+    padding: 0.9em 0.8em calc(1.6em + env(safe-area-inset-bottom, 0px));
+  }
+  .admin-card {
+    padding: 1em 0.9em;
+    margin-bottom: 0.9em;
+    border-radius: 10px;
+  }
+  .admin-table:not(.admin-summary-table-desktop) {
+    min-width: 580px;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-metrics-grid,
+  .admin-metrics-grid--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65em;
+    margin-bottom: 1em;
+  }
+  .admin-metric-card {
+    padding: 0.9em 0.85em;
+    gap: 0.25em;
+    min-width: 0;
+  }
+  .admin-metric-card .metric-label {
+    font-size: 0.68rem;
+    line-height: 1.25;
+  }
+  .admin-metric-card .metric-value {
+    font-size: clamp(1.25rem, 5.5vw, 1.6rem);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  .admin-metric-card .metric-change {
+    font-size: 0.7rem;
+    line-height: 1.25;
+  }
+  .admin-header-title {
+    font-size: clamp(0.92rem, 3.8vw, 1.08rem);
+  }
+  .admin-profile-chip {
+    padding: 0.25em 0.55em 0.25em 0.25em;
+    gap: 0.45em;
+    max-width: 128px;
+  }
+  .admin-chip-avatar {
+    width: 28px;
+    height: 28px;
+    font-size: 0.74rem;
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 340px) {
+  .admin-metrics-grid,
+  .admin-metrics-grid--3 {
+    grid-template-columns: 1fr;
+  }
+  .admin-profile-chip span {
+    display: none;
+  }
+  .admin-profile-chip {
+    padding: 0.2em;
+    max-width: none;
   }
 }
 
