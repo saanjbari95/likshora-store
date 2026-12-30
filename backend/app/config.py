@@ -9,14 +9,17 @@ load_dotenv(base_dir / ".env")
 
 
 def normalize_database_url(url: str | None) -> str:
-    """Normalize legacy postgres:// URI scheme to postgresql:// for SQLAlchemy compatibility.
-    Provides a fallback PostgreSQL URI if none is specified so Flask-SQLAlchemy initializes cleanly.
+    """Normalize postgres:// and postgresql:// URIs to postgresql+psycopg2://.
+    SQLAlchemy 2.1+ defaults bare postgresql:// to psycopg (v3), while this project
+    installs psycopg2-binary (v2). Explicit dialect works on both SQLAlchemy 2.0 and 2.1.
     """
     if not url or not url.strip():
-        return "postgresql://unconfigured_user:unconfigured_pass@localhost:5432/unconfigured_db"
+        return "postgresql+psycopg2://unconfigured_user:unconfigured_pass@localhost:5432/unconfigured_db"
     url = url.strip()
     if url.startswith("postgres://"):
-        return url.replace("postgres://", "postgresql://", 1)
+        return url.replace("postgres://", "postgresql+psycopg2://", 1)
+    if url.startswith("postgresql://"):
+        return url.replace("postgresql://", "postgresql+psycopg2://", 1)
     return url
 
 
