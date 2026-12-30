@@ -12,19 +12,22 @@ window.PaymentAPI = (function() {
       ], null, 200);
     },
 
-    createRazorpayOrder: async function(orderId) {
+    createRazorpayOrder: async function(orderId, idempotencyKey) {
+      const opts = idempotencyKey ? { idempotencyKey: idempotencyKey } : {};
       return await window.APIClient.post("/payments/razorpay/create-order", {
         order_id: orderId
-      });
+      }, opts);
     },
 
     verifyRazorpayPayment: async function(paymentResponse, orderId = null) {
+      const key = paymentResponse && paymentResponse.razorpay_payment_id ? "verify_" + paymentResponse.razorpay_payment_id : null;
+      const opts = key ? { idempotencyKey: key } : {};
       return await window.APIClient.post("/payments/razorpay/verify", {
         razorpay_order_id: paymentResponse.razorpay_order_id,
         razorpay_payment_id: paymentResponse.razorpay_payment_id,
         razorpay_signature: paymentResponse.razorpay_signature,
         order_id: orderId || paymentResponse.order_id
-      });
+      }, opts);
     },
 
     getPaymentDetails: async function(paymentId) {

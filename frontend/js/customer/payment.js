@@ -134,10 +134,20 @@ window.PaymentProviderSimulation = (function () {
     }
   }
 
+  let isSubmittingPayment = false;
+  let activeOrderIdempotencyKey = null;
+
   async function handlePaymentSubmit() {
+    if (isSubmittingPayment) return;
+    isSubmittingPayment = true;
+    if (!activeOrderIdempotencyKey && window.APIClient && window.APIClient.createIdempotencyKey) {
+      activeOrderIdempotencyKey = window.APIClient.createIdempotencyKey();
+    }
+
     const payBtn = document.getElementById("payNowBtn");
     if (payBtn) {
       payBtn.disabled = true;
+      if (window.ButtonFeedback) window.ButtonFeedback.setState(payBtn, "loading");
       payBtn.textContent = "Processing Order...";
     }
 
@@ -157,7 +167,7 @@ window.PaymentProviderSimulation = (function () {
     let orderRes = null;
     try {
       if (window.OrderAPI && window.OrderAPI.createOrder) {
-        orderRes = await window.OrderAPI.createOrder(orderPayload);
+        orderRes = await window.OrderAPI.createOrder(orderPayload, activeOrderIdempotencyKey);
       }
     } catch (e) {
       console.warn("Backend order creation exception:", e);
@@ -171,11 +181,16 @@ window.PaymentProviderSimulation = (function () {
         else if (typeof orderRes.error === "string") errorMsg = orderRes.error;
       }
       if (window.Toast) {
-        window.Toast.show("Order Failed: " + errorMsg, "error");
+        window.Toast.show("Order Failed: " + errorMsg, "error", 4000);
       } else {
         alert("Order Failed: " + errorMsg);
       }
-      if (payBtn) { payBtn.disabled = false; payBtn.textContent = "Pay & Complete Order →"; }
+      isSubmittingPayment = false;
+      if (payBtn) {
+        if (window.ButtonFeedback) window.ButtonFeedback.setState(payBtn, "error", "Retry Order");
+        payBtn.disabled = false;
+        payBtn.textContent = "Pay & Complete Order →";
+      }
       return; // HALT CHECKOUT
     }
 
@@ -186,7 +201,7 @@ window.PaymentProviderSimulation = (function () {
     // Save temporary order context for success page
     const lastOrderRecord = {
       orderNumber: orderId,
-      date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
+      date: window.Formatters && window.Formatters.formatDate ? window.Formatters.formatDate(new Date()) : new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
       contact: checkoutInfo ? checkoutInfo.contact : null,
       address: checkoutInfo ? checkoutInfo.address : null,
       items: checkoutInfo ? checkoutInfo.items : [],
@@ -215,7 +230,7 @@ window.PaymentProviderSimulation = (function () {
     // 3. Razorpay Payment Gateway Flow
     if (selectedMethod === "razorpay") {
       try {
-        let rzpOrderRes = await window.PaymentAPI.createRazorpayOrder(orderId);
+        let rzpOrderRes = await window.PaymentAPI.createRazorpayOrder(orderId, "rzp_" + activeOrderIdempotencyKey);
         if (!rzpOrderRes || !rzpOrderRes.success || !rzpOrderRes.data) {
           let errorMsg = "Failed to create Razorpay Order on server";
           if (rzpOrderRes) {
@@ -224,11 +239,12 @@ window.PaymentProviderSimulation = (function () {
             else if (typeof rzpOrderRes.error === "string") errorMsg = rzpOrderRes.error;
           }
           if (window.Toast) {
-            window.Toast.show("Payment Initialization Failed: " + errorMsg, "error");
+            window.Toast.show("Payment Initialization Failed: " + errorMsg, "error", 4000);
           } else {
             alert("Payment Initialization Failed: " + errorMsg);
           }
-          if (payBtn) { payBtn.disabled = false; payBtn.textContent = "Pay & Complete Order →"; }
+          isSubmittingPayment = false;
+          if (payBtn) { payBtn.disabled = false; payBtn.classList.remove("is-loading"); payBtn.textContent = "Pay & Complete Order →"; }
           return;
         }
 
@@ -285,7 +301,8 @@ window.PaymentProviderSimulation = (function () {
           },
           modal: {
             ondismiss: function () {
-              if (payBtn) { payBtn.disabled = false; payBtn.textContent = "Pay & Complete Order →"; }
+              isSubmittingPayment = false;
+              if (payBtn) { payBtn.disabled = false; payBtn.classList.remove("is-loading"); payBtn.textContent = "Pay & Complete Order →"; }
             }
           }
         };
@@ -297,12 +314,14 @@ window.PaymentProviderSimulation = (function () {
           // Alert user if Razorpay SDK script is blocked or offline
           console.warn("Razorpay SDK not loaded in browser environment");
           alert("Razorpay payment gateway script was not loaded. Please check your internet connection.");
-          if (payBtn) { payBtn.disabled = false; payBtn.textContent = "Pay & Complete Order →"; }
+          isSubmittingPayment = false;
+          if (payBtn) { payBtn.disabled = false; payBtn.classList.remove("is-loading"); payBtn.textContent = "Pay & Complete Order →"; }
         }
       } catch (err) {
         console.error("Razorpay initiation error:", err);
         alert("Payment initialization failed. Please try again.");
-        if (payBtn) { payBtn.disabled = false; payBtn.textContent = "Pay & Complete Order →"; }
+        isSubmittingPayment = false;
+        if (payBtn) { payBtn.disabled = false; payBtn.classList.remove("is-loading"); payBtn.textContent = "Pay & Complete Order →"; }
       }
     }
   }

@@ -2,7 +2,8 @@ import re
 from flask import jsonify, request, g
 from sqlalchemy.orm import selectinload
 from app.api import api_v1
-from app.auth.decorators import require_admin
+from app.auth.decorators import require_admin, get_authenticated_user_optional
+from app.auth.utils import validate_safe_url
 from app.models import Category, Product
 from app.extensions import db
 from app.errors import APIException
@@ -29,16 +30,20 @@ def serialize_category(category: Category) -> dict:
         "products_count": len(active_prods),
         "created_at": category.created_at.isoformat() if category.created_at else None,
         "updated_at": category.updated_at.isoformat() if category.updated_at else None,
+        "version": int(getattr(category, "version", 1) or 1),
     }
 
 
 @api_v1.route("/categories", methods=["GET"])
 def get_categories():
-    """Retrieve list of categories."""
+    """Retrieve list of categories (inactive categories visible to admins only)."""
     include_inactive = request.args.get("include_inactive", "").lower() == "true"
+    if include_inactive:
+        opt_user = get_authenticated_user_optional()
+        if not opt_user or opt_user.role != "admin":
+            include_inactive = False
     query = Category.query.options(selectinload(Category.products))
 
-    # Only expose inactive categories if explicitly requested
     if not include_inactive:
         query = query.filter_by(is_active=True)
 
@@ -140,6 +145,21 @@ def update_category(category_id):
 
     data = request.get_json() or {}
 
+    expected_version = data.get("expected_version", data.get("version"))
+    if expected_version is not None:
+        try:
+            exp_v = int(expected_version)
+        except (ValueError, TypeError):
+            raise APIException("version must be an integer", status_code=400, code="INVALID_VERSION")
+        cur_v = int(getattr(category, "version", 1) or 1)
+        if exp_v != cur_v:
+            raise APIException(
+                "This category was modified by another administrator. Please reload before saving.",
+                status_code=409,
+                code="VERSION_CONFLICT",
+                payload={"current_version": cur_v},
+            )
+
     if "name" in data:
         name = (data["name"] or "").strip()
         if not name:
@@ -162,11 +182,12 @@ def update_category(category_id):
         category.description = data["description"]
 
     if "image_url" in data:
-        category.image_url = data["image_url"]
+        category.image_url = validate_safe_url(data["image_url"], "image_url")
 
     if "is_active" in data:
         category.is_active = bool(data["is_active"])
 
+    category.version = int(getattr(category, "version", 1) or 1) + 1
     db.session.commit()
 
     return jsonify({

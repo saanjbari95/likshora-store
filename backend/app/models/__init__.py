@@ -4,7 +4,7 @@ Exports all e-commerce domain models for Flask-SQLAlchemy and Flask-Migrate disc
 """
 
 from app.models.base import TimestampMixin
-from app.models.user import User, CustomerLoginLog
+from app.models.user import User, CustomerLoginLog, CustomerActivityLog, log_customer_activity
 from app.models.category import Category
 from app.models.product import Product
 from app.models.product_image import ProductImage
@@ -24,6 +24,8 @@ __all__ = [
     "TimestampMixin",
     "User",
     "CustomerLoginLog",
+    "CustomerActivityLog",
+    "log_customer_activity",
     "Category",
     "Product",
     "ProductImage",

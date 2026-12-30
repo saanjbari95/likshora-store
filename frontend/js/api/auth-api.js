@@ -78,11 +78,24 @@ window.AuthAPI = (function() {
     },
 
     logout: async function() {
-      const res = await window.APIClient.post("/auth/logout", {});
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(SESSION_KEY);
-      if (window.StorageUtils) {
-        window.StorageUtils.writeJSON(SESSION_KEY, null);
+      let res = null;
+      try {
+        res = await window.APIClient.post("/auth/logout", {}, { timeout: 6000 });
+      } catch (e) {
+        res = window.APIClient.response(false, null, "Logged out locally", 0);
+      } finally {
+        try {
+          localStorage.removeItem(TOKEN_KEY);
+          localStorage.removeItem(SESSION_KEY);
+          localStorage.removeItem("rv_refresh_token");
+          localStorage.removeItem("rv_admin_session");
+          if (window.StorageUtils) {
+            window.StorageUtils.writeJSON(SESSION_KEY, null);
+          }
+          if (window.APIClient && window.APIClient.clearCache) {
+            window.APIClient.clearCache();
+          }
+        } catch (err) {}
       }
       return res;
     }

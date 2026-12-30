@@ -14,15 +14,23 @@
 <link rel="stylesheet" href="../../css/responsive.css">
 <link rel="stylesheet" href="../../css/admin.css">
 
-  <!-- Anti-FOUC Blocking Auth Guard -->
+  <!-- Anti-FOUC Blocking Auth Guard (Server role verified by guard.js via /auth/me) -->
   <script>
-    if (window.location.pathname.includes("/admin") && !window.location.pathname.includes("login")) {
-      const session = localStorage.getItem("rv_admin_session");
-      const token = localStorage.getItem("rv_access_token");
-      if (!session || session === "null" || !token || token === "null") {
-        window.location.replace("/admin/pages/login.html");
+    (function() {
+      try {
+        var rawToken = localStorage.getItem("rv_access_token");
+        var rawUser = localStorage.getItem("rv_current_user");
+        var token = rawToken && rawToken !== "null" && rawToken !== "undefined" ? rawToken : null;
+        var user = rawUser && rawUser !== "null" ? JSON.parse(rawUser) : null;
+        if (!token) {
+          window.location.replace("../../pages/auth/login.html");
+        } else if (user && String(user.role || "").toLowerCase() !== "admin") {
+          window.location.replace("../../index.html");
+        }
+      } catch (e) {
+        window.location.replace("../../pages/auth/login.html");
       }
-    }
+    })();
   </script>
 </head>
 <body>
@@ -30,7 +38,7 @@
 <div class="admin-app-shell">
 
   <!-- REUSABLE SIDEBAR COMPONENT -->
-  <aside class="admin-sidebar">
+  <aside class="admin-sidebar" id="adminSidebar">
     <div>
       <div class="admin-brand">
         <img src="../../assets/images/website/logo-icon.png" alt="Likshora Icon" style="width: 36px; height: 36px; border-radius: 8px; object-fit: cover;">
@@ -47,7 +55,6 @@
         <li class="admin-nav-item"><a href="orders.html"><span>📦</span> Orders &amp; Fulfillment</a></li>
         <li class="admin-nav-item"><a href="customers.html"><span>👥</span> Customer Records</a></li>
         <li class="admin-nav-item"><a href="website-content.html"><span>🌐</span> Website Content</a></li>
-        <li class="admin-nav-item"><a href="settings.html"><span>⚙️</span> Portal Settings</a></li>
       </ul>
     </div>
 
@@ -64,6 +71,7 @@
     <!-- REUSABLE HEADER COMPONENT -->
     <header class="admin-header">
       <div class="admin-header-left">
+        <button type="button" class="admin-menu-toggle" id="adminMenuToggle" aria-label="Toggle Sidebar Menu"><span></span><span></span><span></span></button>
         <h2 class="admin-header-title">Products Catalog</h2>
       </div>
 
@@ -114,11 +122,30 @@
         </div>
       </div>
 
+      <!-- Authorized Admin Bulk Actions Bar -->
+      <div class="admin-card hidden" id="adminBulkActionsBar" style="padding:0.8em 1.2em;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.8em;">
+        <div style="display:flex;align-items:center;gap:0.8em;">
+          <strong id="adminBulkCount">0 selected</strong>
+          <button type="button" class="btn-admin-secondary" id="adminBulkClearBtn" style="padding:0.35em 0.7em;font-size:0.76rem;">Deselect All</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.5em;flex-wrap:wrap;">
+          <select id="adminBulkStatusSelect" class="filter-select" style="padding:0.35em 0.6em;font-size:0.78rem;">
+            <option value="">Set Status…</option>
+            <option value="Active">Active</option>
+            <option value="Draft">Draft</option>
+            <option value="Out of Stock">Out of Stock</option>
+          </select>
+          <button type="button" class="btn-admin-primary" id="adminBulkApplyStatusBtn" style="padding:0.4em 0.8em;font-size:0.76rem;">Apply Status</button>
+          <button type="button" class="btn-admin-danger" id="adminBulkDeleteBtn" style="padding:0.4em 0.8em;font-size:0.76rem;">Delete Selected</button>
+        </div>
+      </div>
+
       <!-- Products Data Table -->
-      <div class="admin-card" style="padding:0; overflow:hidden;">
+      <div class="admin-card dashboard-table-scroll-wrap" style="padding:0; overflow:hidden;">
         <table class="admin-table">
           <thead>
             <tr>
+              <th style="width:36px;text-align:center;"><input type="checkbox" id="adminSelectAllProducts" aria-label="Select all products"></th>
               <th>Product Info</th>
               <th>Category</th>
               <th>Price</th>
@@ -170,6 +197,8 @@
   </div>
 </div>
 
+<div class="admin-sidebar-overlay" id="adminSidebarOverlay"></div>
+
 <!-- Modular Relative JavaScript Resources -->
 <script src="../../js/config.js"></script>
 <script src="../../js/utils/storage.js"></script>
@@ -181,7 +210,9 @@
 <script src="../../js/components/pagination.js"></script>
 
 <!-- Admin Controllers -->
-<script src="../../js/admin/login.js"></script>
+<script src="../../js/api/api.js"></script>
+<script src="../../js/api/admin-api.js"></script>
+<script src="../../js/admin/guard.js"></script>
 <script src="../../js/admin/products.js"></script>
 </body>
 </html>

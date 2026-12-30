@@ -13,6 +13,7 @@ class Category(db.Model, TimestampMixin):
     description = db.Column(db.Text, nullable=True)
     image_url = db.Column(db.String(500), nullable=True)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
+    version = db.Column(db.Integer, default=1, nullable=False)
 
     # Relationships
     products = db.relationship("Product", back_populates="category")

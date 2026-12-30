@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LIKSHORA — Website Content Management</title>
+<title>LIKSHORA — Website Content</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Work+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -12,17 +12,25 @@
 <link rel="stylesheet" href="../../css/variables.css">
 <link rel="stylesheet" href="../../css/global.css">
 <link rel="stylesheet" href="../../css/responsive.css">
-<link rel="stylesheet" href="../../css/authentication.css">
 <link rel="stylesheet" href="../../css/admin.css">
 
-  <!-- Anti-FOUC Blocking Auth Guard -->
+  <!-- Anti-FOUC Blocking Auth Guard (Server role verified by guard.js via /auth/me) -->
   <script>
-    if (window.location.pathname.includes("/admin") && !window.location.pathname.includes("login")) {
-      const session = localStorage.getItem("rv_admin_session");
-      if (!session || session === "null") {
-        window.location.replace("/admin/pages/login");
+    (function() {
+      try {
+        var rawToken = localStorage.getItem("rv_access_token");
+        var rawUser = localStorage.getItem("rv_current_user");
+        var token = rawToken && rawToken !== "null" && rawToken !== "undefined" ? rawToken : null;
+        var user = rawUser && rawUser !== "null" ? JSON.parse(rawUser) : null;
+        if (!token) {
+          window.location.replace("../../pages/auth/login.html");
+        } else if (user && String(user.role || "").toLowerCase() !== "admin") {
+          window.location.replace("../../index.html");
+        }
+      } catch (e) {
+        window.location.replace("../../pages/auth/login.html");
       }
-    }
+    })();
   </script>
 </head>
 <body>
@@ -30,7 +38,7 @@
 <div class="admin-app-shell">
 
   <!-- REUSABLE SIDEBAR COMPONENT -->
-  <aside class="admin-sidebar">
+  <aside class="admin-sidebar" id="adminSidebar">
     <div>
       <div class="admin-brand">
         <img src="../../assets/images/website/logo-icon.png" alt="Likshora Icon" style="width: 36px; height: 36px; border-radius: 8px; object-fit: cover;">
@@ -47,7 +55,6 @@
         <li class="admin-nav-item"><a href="orders.html"><span>📦</span> Orders &amp; Fulfillment</a></li>
         <li class="admin-nav-item"><a href="customers.html"><span>👥</span> Customer Records</a></li>
         <li class="admin-nav-item active"><a href="website-content.html"><span>🌐</span> Website Content</a></li>
-        <li class="admin-nav-item"><a href="settings.html"><span>⚙️</span> Portal Settings</a></li>
       </ul>
     </div>
 
@@ -59,267 +66,252 @@
   </aside>
 
   <!-- MAIN RIGHT CONTAINER -->
-  <div style="display:flex; flex-direction:column; min-width:0;">
+  <div style="display:flex; flex-direction:column; min-width:0; width:100%;">
 
-    <!-- REUSABLE HEADER COMPONENT -->
-    <header class="admin-header">
+    <!-- COMPACT HEADER -->
+    <header class="admin-header" style="height:60px;">
       <div class="admin-header-left">
-        <h2 class="admin-header-title">Website Content &amp; Copy</h2>
+        <button type="button" class="admin-menu-toggle" id="adminMenuToggle" aria-label="Toggle Sidebar Menu">
+          <span></span><span></span><span></span>
+        </button>
+        <h2 class="admin-header-title">Website Content</h2>
       </div>
     </header>
 
-    <!-- MAIN CONTENT AREA -->
-    <main class="admin-main-content">
+    <!-- MAIN CONTENT AREA: EXACTLY 9 SECTIONS -->
+    <main class="admin-main-content" style="padding:1.25em 1.5em;">
+      <div class="wc-status-banner hidden" id="wcStatusBanner" role="status" aria-live="polite"></div>
 
-      <form id="websiteContentForm" style="max-width:860px; margin:0 auto;">
+      <form id="websiteContentForm" class="wc-page-wrap" novalidate>
 
-        <!-- Homepage Hero Banner & Slider Card -->
-        <div class="admin-card">
-          <div class="admin-card-head">
-            <h3 class="admin-card-title">Homepage Hero Banner &amp; Slider Management</h3>
+        <!-- 1. Homepage Hero Banner -->
+        <section class="wc-card" id="wcSectionHero" aria-labelledby="wcHeroHeading">
+          <div class="wc-card-head">
+            <h3 class="wc-card-title" id="wcHeroHeading">1. Homepage Hero Banner</h3>
+            <div class="wc-inline-actions">
+              <span class="wc-meta" id="wcHeroCount">0 banners</span>
+              <button type="button" class="btn-admin-secondary prod-btn-compact" id="wcHeroAddBtn" style="height:30px !important; min-height:30px !important; font-size:.74rem !important; padding:0 .75em !important;">+ Add Banner</button>
+            </div>
           </div>
 
-          <div style="display:flex; flex-direction:column; gap:1.2em;">
-            <label class="auth-label">Hero Headline Title
-              <input type="text" id="contentHeroTitle" class="auth-input">
-            </label>
+          <div class="wc-hero-list" id="wcHeroBannersList">
+            <!-- All existing hero banners populated dynamically by website-content.js -->
+          </div>
+          <input type="file" id="wcHeroReplaceInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden>
+        </section>
 
-            <label class="auth-label">Hero Subtitle &amp; Tagline
-              <textarea id="contentHeroSubtitle" class="auth-input" rows="3" style="font-family:var(--font-body);"></textarea>
-            </label>
+        <!-- 2. Categories Management -->
+        <section class="wc-card" id="wcSectionCategories" aria-labelledby="wcCategoriesHeading">
+          <div class="wc-card-head">
+            <h3 class="wc-card-title" id="wcCategoriesHeading">2. Categories Management</h3>
+            <div class="wc-inline-actions">
+              <span class="wc-meta" id="wcCategoriesCount">0 categories</span>
+              <button type="button" class="btn-admin-secondary prod-btn-compact" id="wcCatAddToggleBtn" style="height:30px !important; min-height:30px !important; font-size:.74rem !important; padding:0 .75em !important;">+ Add Category</button>
+            </div>
+          </div>
 
-            <label class="auth-label">CTA Button Label
-              <input type="text" id="contentHeroCta" class="auth-input">
-            </label>
-
-            <!-- Hero Slides Manager -->
-            <div style="border-top:1px solid var(--admin-border); padding-top:1em; margin-top:.5em;">
-              <div style="display:flex; justify-space-between; align-items:center; margin-bottom:.8em;">
-                <h4 style="margin:0; font-size:.92rem; color:var(--admin-gold);">Hero Image Slides (Homepage Hero Slider)</h4>
-                <button type="button" class="btn-admin-primary" id="addHeroSlideBtn" style="padding:.4em .8em; font-size:.78rem;">+ Add New Slide</button>
+          <!-- Compact inline Add Category creator -->
+          <div class="wc-cat-creator hidden" id="wcCatCreatorCard">
+            <div class="wc-cat-creator-grid">
+              <div class="wc-cat-thumb wc-cat-creator-thumb">
+                <img id="wcNewCatPreviewImg" class="hidden" src="" alt="New category preview">
+                <span class="wc-preview-empty" id="wcNewCatPreviewEmpty">No image</span>
               </div>
+              <div class="wc-stack" style="gap:.5em;">
+                <div class="prod-field-row-3">
+                  <label class="prod-field" for="wcNewCatName" style="font-size:.68rem;">Category Name *
+                    <input type="text" id="wcNewCatName" class="prod-input" style="height:32px; font-size:.78rem;" placeholder="e.g. Ananya">
+                  </label>
+                  <label class="prod-field" for="wcNewCatType" style="font-size:.68rem;">Category Type
+                    <input type="text" id="wcNewCatType" class="prod-input" style="height:32px; font-size:.78rem;" placeholder="e.g. Festive Fit">
+                  </label>
+                  <label class="prod-field" for="wcNewCatTags" style="font-size:.68rem;">Category Tags
+                    <input type="text" id="wcNewCatTags" class="prod-input" style="height:32px; font-size:.78rem;" placeholder="e.g. Silk, Festive">
+                  </label>
+                </div>
+                <div class="wc-inline-actions">
+                  <button type="button" class="prod-upload-btn" id="wcNewCatUploadBtn" style="height:30px; font-size:.72rem; padding:0 .7em;">
+                    <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                    Upload Image
+                  </button>
+                  <button type="button" class="btn-admin-primary prod-btn-compact" id="wcNewCatSaveBtn" style="height:30px !important; min-height:30px !important; font-size:.72rem !important; padding:0 .85em !important;">Add Category</button>
+                  <button type="button" class="btn-admin-secondary prod-btn-compact" id="wcNewCatCancelBtn" style="height:30px !important; min-height:30px !important; font-size:.72rem !important; padding:0 .75em !important;">Cancel</button>
+                  <span class="wc-meta" id="wcNewCatUploadState"></span>
+                </div>
+              </div>
+            </div>
+            <input type="file" id="wcNewCatFileInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden>
+          </div>
 
-              <div id="heroSlidesAdminList" style="display:flex; flex-direction:column; gap:.8em;">
-                <!-- Injected dynamically by website-content.js -->
+          <div class="wc-categories-grid" id="wcCategoriesList">
+            <!-- Populated from live Categories API -->
+          </div>
+          <input type="file" id="wcCategoryFileInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden>
+        </section>
+
+        <!-- 3. Our Best Collection -->
+        <section class="wc-card" id="wcSectionBestCollection" aria-labelledby="wcBestColHeading">
+          <div class="wc-card-head">
+            <h3 class="wc-card-title" id="wcBestColHeading">3. Our Best Collection</h3>
+            <span class="wc-meta" id="wcBestColCount">0 selected</span>
+          </div>
+
+          <div class="wc-picker-bar">
+            <select id="wcBestColSelect" class="prod-input wc-picker-select" aria-label="Select product for Our Best Collection">
+              <option value="">Choose a product from database…</option>
+            </select>
+            <button type="button" class="btn-admin-secondary prod-btn-compact" id="wcBestColAddBtn">+ Add Product</button>
+          </div>
+
+          <div class="wc-selected-products-grid" id="wcBestColList">
+            <!-- Selected product preview cards -->
+          </div>
+        </section>
+
+        <!-- 4. Video Content -->
+        <section class="wc-card" id="wcSectionVideo" aria-labelledby="wcVideoHeading">
+          <div class="wc-card-head">
+            <h3 class="wc-card-title" id="wcVideoHeading">4. Video Content</h3>
+            <span class="wc-badge" id="wcVideoUploadState"></span>
+          </div>
+
+          <div class="wc-video-grid">
+            <div class="wc-video-preview-wrap">
+              <video id="wcVideoPreview" class="wc-video-preview" controls playsinline preload="metadata"></video>
+              <div class="wc-video-empty hidden" id="wcVideoEmpty">No video published yet.</div>
+            </div>
+
+            <div class="wc-stack">
+              <p class="wc-meta" id="wcVideoFileLabel" style="margin:0;">Current published video</p>
+              <div class="wc-inline-actions">
+                <button type="button" class="prod-upload-btn" id="wcVideoReplaceBtn">
+                  <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                  Replace Video
+                </button>
+                <span class="wc-meta">MP4, WEBM, MOV · Max 50MB</span>
+                <input type="file" id="wcVideoFileInput" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" hidden>
+              </div>
+              <p class="wc-helper">Selected videos are previewed immediately before saving.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Nonstop Sliding Images -->
+        <section class="wc-card" id="wcSectionSlideshow" aria-labelledby="wcSlideshowHeading">
+          <div class="wc-card-head">
+            <h3 class="wc-card-title" id="wcSlideshowHeading">5. Nonstop Sliding Images</h3>
+            <div class="wc-inline-actions">
+              <span class="wc-meta" id="wcSlidesCount">0 images</span>
+              <button type="button" class="prod-upload-btn" id="wcSlidesAddBtn">
+                <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                Add Images
+              </button>
+            </div>
+          </div>
+
+          <div class="wc-slides-grid" id="wcSlidesList">
+            <!-- Populated from existing RotatingModel records -->
+          </div>
+          <input type="file" id="wcSlidesAddInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple hidden>
+          <input type="file" id="wcSlidesReplaceInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden>
+        </section>
+
+        <!-- 6. This Week's Kurta -->
+        <section class="wc-card" id="wcSectionWeekKurta" aria-labelledby="wcWeekKurtaHeading">
+          <div class="wc-card-head">
+            <h3 class="wc-card-title" id="wcWeekKurtaHeading">6. This Week's Kurta</h3>
+            <span class="wc-meta" id="wcWeekKurtaCount">0 selected</span>
+          </div>
+
+          <div class="wc-picker-bar">
+            <select id="wcWeekKurtaSelect" class="prod-input wc-picker-select" aria-label="Select product for This Week's Kurta">
+              <option value="">Choose a product from database…</option>
+            </select>
+            <button type="button" class="btn-admin-secondary prod-btn-compact" id="wcWeekKurtaAddBtn">+ Add Product</button>
+          </div>
+
+          <div class="wc-selected-products-grid" id="wcWeekKurtaList">
+            <!-- Selected product preview cards -->
+          </div>
+        </section>
+
+        <!-- 7. Promotional Announcement Bar -->
+        <section class="wc-card" id="wcSectionAnnouncement" aria-labelledby="wcAnnounceHeading">
+          <div class="wc-card-head">
+            <h3 class="wc-card-title" id="wcAnnounceHeading">7. Promotional Announcement Bar</h3>
+            <label class="wc-visibility-toggle" for="wcAnnounceActive">
+              <input type="checkbox" id="wcAnnounceActive">
+              <span id="wcAnnounceStateLabel">Show</span>
+            </label>
+          </div>
+
+          <div class="wc-stack">
+            <label class="prod-field" for="wcAnnounceText">Promotional Message / Announcement Text
+              <input type="text" id="wcAnnounceText" class="prod-input" placeholder="e.g. Low shipping charges, delivered across Mumbai">
+            </label>
+
+            <div>
+              <span class="wc-meta" style="display:block; margin-bottom:.3em;">Live Storefront Preview</span>
+              <div class="wc-announce-preview" id="wcAnnouncePreview">
+                <span id="wcAnnouncePreviewText">Low shipping charges, delivered across Mumbai</span>
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <!-- Homepage Banner 1 Section Card -->
-        <div class="admin-card">
-          <div class="admin-card-head">
-            <h3 class="admin-card-title">Homepage Banner 1 Management (Promotional Banner 1)</h3>
+        <!-- 8. Contact and Studio Details -->
+        <section class="wc-card" id="wcSectionContact" aria-labelledby="wcContactHeading">
+          <div class="wc-card-head">
+            <h3 class="wc-card-title" id="wcContactHeading">8. Contact and Studio Details</h3>
           </div>
 
-          <div style="display:flex; flex-direction:column; gap:1.2em;">
-            <div class="form-grid-2">
-              <label class="auth-label">Banner 1 Eyebrow / Tagline
-                <input type="text" id="contentBanner1Eyebrow" class="auth-input">
+          <div class="wc-stack">
+            <div class="prod-field-row-2">
+              <label class="prod-field" for="wcContactPhone">Contact Number
+                <input type="text" id="wcContactPhone" class="prod-input" placeholder="+91 8446664361">
               </label>
-
-              <label class="auth-label">Banner 1 Heading / Title
-                <input type="text" id="contentBanner1Title" class="auth-input">
+              <label class="prod-field" for="wcContactEmail">Email Address
+                <input type="email" id="wcContactEmail" class="prod-input" placeholder="care@LIKSHORA.com">
               </label>
             </div>
 
-            <label class="auth-label">Banner 1 Description &amp; Text
-              <textarea id="contentBanner1Description" class="auth-input" rows="2" style="font-family:var(--font-body);"></textarea>
-            </label>
-
-            <div class="form-grid-2">
-              <label class="auth-label">Banner 1 Button Label (CTA)
-                <input type="text" id="contentBanner1CtaText" class="auth-input">
+            <div class="prod-field-row-2">
+              <label class="prod-field" for="wcStudioAddress">Studio Address
+                <input type="text" id="wcStudioAddress" class="prod-input" placeholder="Studio street address">
               </label>
-
-              <label class="auth-label">Banner 1 Button Target Link / URL
-                <input type="text" id="contentBanner1CtaLink" class="auth-input">
+              <label class="prod-field" for="wcContactHours">Business Hours
+                <input type="text" id="wcContactHours" class="prod-input" placeholder="Monday to Saturday, 10:00 AM – 7:00 PM IST">
               </label>
             </div>
 
-            <label class="auth-label">Banner 1 Image URL / Reference
-              <div style="display:flex; gap:.8em; align-items:center;">
-                <input type="text" id="contentBanner1Image" class="auth-input" style="flex:1;">
-                <label class="btn-admin-secondary" style="font-size:.78rem; padding:.6em 1em; cursor:pointer; white-space:nowrap;">
-                  📁 Browse &amp; Replace Image
-                  <input type="file" id="contentBanner1File" accept="image/*" style="display:none;">
-                </label>
-              </div>
-            </label>
-
-            <label style="display:flex; align-items:center; gap:.6em; cursor:pointer; font-size:.88rem; font-weight:500;">
-              <input type="checkbox" id="contentBanner1Active" checked> Enable Banner 1 on Homepage
-            </label>
-          </div>
-        </div>
-
-        <!-- Homepage Banner 2 Section Card -->
-        <div class="admin-card">
-          <div class="admin-card-head">
-            <h3 class="admin-card-title">Homepage Banner 2 Management (Promotional / Craft Banner 2)</h3>
-          </div>
-
-          <div style="display:flex; flex-direction:column; gap:1.2em;">
-            <div class="form-grid-2">
-              <label class="auth-label">Banner 2 Eyebrow / Tagline
-                <input type="text" id="contentBanner2Eyebrow" class="auth-input">
+            <div class="prod-field-row-3">
+              <label class="prod-field" for="wcSocialInstagram">Instagram URL
+                <input type="url" id="wcSocialInstagram" class="prod-input" placeholder="https://www.instagram.com/...">
               </label>
-
-              <label class="auth-label">Banner 2 Heading / Title
-                <input type="text" id="contentBanner2Title" class="auth-input">
+              <label class="prod-field" for="wcSocialFacebook">Facebook URL
+                <input type="url" id="wcSocialFacebook" class="prod-input" placeholder="https://www.facebook.com/...">
               </label>
-            </div>
-
-            <label class="auth-label">Banner 2 Description &amp; Text
-              <textarea id="contentBanner2Description" class="auth-input" rows="2" style="font-family:var(--font-body);"></textarea>
-            </label>
-
-            <div class="form-grid-2">
-              <label class="auth-label">Banner 2 Button Label (CTA)
-                <input type="text" id="contentBanner2CtaText" class="auth-input">
-              </label>
-
-              <label class="auth-label">Banner 2 Button Target Link / URL
-                <input type="text" id="contentBanner2CtaLink" class="auth-input">
-              </label>
-            </div>
-
-            <label class="auth-label">Banner 2 Image/Media URL / Reference
-              <div style="display:flex; gap:.8em; align-items:center;">
-                <input type="text" id="contentBanner2Image" class="auth-input" style="flex:1;">
-                <label class="btn-admin-secondary" style="font-size:.78rem; padding:.6em 1em; cursor:pointer; white-space:nowrap;">
-                  📁 Browse &amp; Replace Image
-                  <input type="file" id="contentBanner2File" accept="image/*,video/*" style="display:none;">
-                </label>
-              </div>
-            </label>
-
-            <label style="display:flex; align-items:center; gap:.6em; cursor:pointer; font-size:.88rem; font-weight:500;">
-              <input type="checkbox" id="contentBanner2Active" checked> Enable Banner 2 on Homepage
-            </label>
-          </div>
-        </div>
-
-        <!-- Homepage Section Headings Card -->
-        <div class="admin-card">
-          <div class="admin-card-head">
-            <h3 class="admin-card-title">Homepage Section Headings &amp; Titles</h3>
-          </div>
-
-          <div style="display:flex; flex-direction:column; gap:1.2em;">
-            <div class="form-grid-2">
-              <label class="auth-label">Categories Section Eyebrow
-                <input type="text" id="contentCategoriesEyebrow" class="auth-input">
-              </label>
-              <label class="auth-label">Categories Section Title
-                <input type="text" id="contentCategoriesTitle" class="auth-input">
-              </label>
-            </div>
-
-            <div class="form-grid-2">
-              <label class="auth-label">Best Collection Eyebrow
-                <input type="text" id="contentBestColEyebrow" class="auth-input">
-              </label>
-              <label class="auth-label">Best Collection Title
-                <input type="text" id="contentBestColTitle" class="auth-input">
-              </label>
-            </div>
-
-            <div class="form-grid-2">
-              <label class="auth-label">New Arrivals Eyebrow
-                <input type="text" id="contentNewArrivalsEyebrow" class="auth-input">
-              </label>
-              <label class="auth-label">New Arrivals Title
-                <input type="text" id="contentNewArrivalsTitle" class="auth-input">
+              <label class="prod-field" for="wcSocialWhatsapp">WhatsApp URL
+                <input type="url" id="wcSocialWhatsapp" class="prod-input" placeholder="https://wa.me/91...">
               </label>
             </div>
           </div>
-        </div>
+        </section>
 
-        <!-- Homepage Rotating Models Section Card -->
-        <div class="admin-card">
-          <div class="admin-card-head">
-            <h3 class="admin-card-title">Homepage Rotating Models Section (Marquee / Gallery)</h3>
-          </div>
-
-          <div style="display:flex; flex-direction:column; gap:1.2em;">
-            <div style="display:flex; justify-space-between; align-items:center;">
-              <h4 style="margin:0; font-size:.92rem; color:var(--admin-gold);">Rotating Model Photos</h4>
-              <button type="button" class="btn-admin-primary" id="addModelPhotoBtn" style="padding:.4em .8em; font-size:.78rem;">+ Add Model Photo</button>
-            </div>
-
-            <div id="rotatingModelsAdminList" style="display:flex; flex-direction:column; gap:.8em;">
-              <!-- Injected dynamically by website-content.js -->
-            </div>
-          </div>
-        </div>
-
-        <!-- Announcement Strip Card -->
-        <div class="admin-card">
-          <div class="admin-card-head">
-            <h3 class="admin-card-title">Promotional Announcement Bar</h3>
-          </div>
-
-          <div style="display:flex; flex-direction:column; gap:1.2em;">
-            <label class="auth-label">Announcement Text Message
-              <input type="text" id="contentAnnounceText" class="auth-input">
-            </label>
-
-            <label style="display:flex; align-items:center; gap:.6em; cursor:pointer; font-size:.88rem; font-weight:500;">
-              <input type="checkbox" id="contentAnnounceToggle" checked> Enable Announcement Bar across Storefront
-            </label>
-          </div>
-        </div>
-
-        <!-- Contact & Studio Information Card -->
-        <div class="admin-card">
-          <div class="admin-card-head">
-            <h3 class="admin-card-title">Contact &amp; Studio Details</h3>
-          </div>
-
-          <div style="display:flex; flex-direction:column; gap:1.2em;">
-            <div class="form-grid-2">
-              <label class="auth-label">Support Email Address
-                <input type="email" id="contentContactEmail" class="auth-input">
-              </label>
-
-              <label class="auth-label">Support Phone Number
-                <input type="text" id="contentContactPhone" class="auth-input">
-              </label>
-            </div>
-
-            <label class="auth-label">Design Studio Physical Address
-              <input type="text" id="contentStudioAddress" class="auth-input">
-            </label>
-          </div>
-        </div>
-
-        <!-- Footer Info Card -->
-        <div class="admin-card">
-          <div class="admin-card-head">
-            <h3 class="admin-card-title">Footer Copy &amp; Copyright</h3>
-          </div>
-
-          <div style="display:flex; flex-direction:column; gap:1.2em;">
-            <label class="auth-label">Brand Short Description
-              <input type="text" id="contentFooterBio" class="auth-input">
-            </label>
-
-            <label class="auth-label">Copyright Notice
-              <input type="text" id="contentCopyright" class="auth-input">
-            </label>
-          </div>
-        </div>
-
-        <button type="submit" class="btn-admin-primary" style="height:48px; width:100%; font-size:.9rem; margin-bottom:2em;">Save Website Content Configurations &rarr;</button>
+        <!-- 9. Save Changes -->
+        <section class="wc-save-bar" id="wcSectionSave" aria-label="Save website content changes">
+          <span class="wc-meta" id="wcDirtyHint">Changes reflect on the live storefront after saving.</span>
+          <button type="submit" class="btn-admin-primary wc-save-btn" id="saveWebsiteContentBtn">Save Changes</button>
+        </section>
 
       </form>
-
     </main>
 
   </div>
 
 </div>
+
+<div class="admin-sidebar-overlay" id="adminSidebarOverlay"></div>
 
 <!-- Modular Relative JavaScript Resources -->
 <script src="../../js/config.js"></script>
@@ -329,9 +321,12 @@
 <script src="../../js/utils/helpers.js"></script>
 <script src="../../js/components/toast.js"></script>
 
+<!-- API Modules -->
+<script src="../../js/api/api.js"></script>
+<script src="../../js/api/admin-api.js"></script>
+
 <!-- Admin Controllers -->
-<script src="../../js/admin/login.js"></script>
+<script src="../../js/admin/guard.js"></script>
 <script src="../../js/admin/website-content.js"></script>
 </body>
 </html>
-

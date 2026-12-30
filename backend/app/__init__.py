@@ -54,49 +54,75 @@ def create_app(config_name=None) -> Flask:
     # Register Centralized Error Handlers
     register_error_handlers(app)
 
-    # Helper to check allowed CORS origin dynamically
+    # Helper to check allowed CORS origin strictly (no 'null' origin or wildcard apps)
     def is_allowed_cors_origin(origin: str | None) -> bool:
         if not origin or not origin.strip():
             return False
         origin_clean = origin.strip().rstrip("/").lower()
+        if origin_clean == "null":
+            return False
 
-        # Always allow production domain and subdomains
-        if origin_clean in ("https://likshora.com", "https://www.likshora.com", "null"):
+        # Always allow official production domains and subdomains
+        if origin_clean in (
+            "https://likshora.com",
+            "https://www.likshora.com",
+            "https://likshora.vercel.app",
+            "https://likshora-store.vercel.app",
+            "https://likshora-store.onrender.com",
+        ):
             return True
-        if origin_clean.endswith(".likshora.com") or origin_clean.endswith(".vercel.app") or origin_clean.endswith(".onrender.com"):
+        if origin_clean.startswith("https://") and origin_clean.endswith(".likshora.com"):
             return True
-        if origin_clean.startswith("http://localhost:") or origin_clean.startswith("http://127.0.0.1:"):
-            return True
+
+        # Allow localhost only outside production
+        if app.config.get("FLASK_ENV") != "production":
+            if origin_clean.startswith("http://localhost:") or origin_clean.startswith("http://127.0.0.1:"):
+                return True
 
         cors_origins = app.config.get("CORS_ORIGINS") or []
         for allowed in cors_origins:
             if isinstance(allowed, str):
-                if allowed == "*" or allowed.strip().rstrip("/").lower() == origin_clean:
+                allowed_norm = allowed.strip().rstrip("/").lower()
+                if allowed_norm and allowed_norm not in ("*", "null") and allowed_norm == origin_clean:
                     return True
-            elif hasattr(allowed, "search") and allowed.search(origin):
+            elif hasattr(allowed, "search") and allowed.search(origin_clean):
                 return True
         return False
 
-    # Intercept OPTIONS preflight requests to guarantee 200 OK with full CORS headers
+    # Assign request correlation ID & intercept OPTIONS preflight requests
     @app.before_request
-    def handle_cors_preflight():
-        from flask import request, make_response
+    def attach_request_id_and_cors_preflight():
+        import uuid
+        import re
+        from flask import request, make_response, g
+
+        raw_rid = (request.headers.get("X-Request-ID") or "").strip()
+        if raw_rid and re.match(r"^[a-zA-Z0-9._-]{1,64}$", raw_rid):
+            g.request_id = raw_rid
+        else:
+            g.request_id = uuid.uuid4().hex[:16]
+
         if request.method == "OPTIONS":
             origin = request.headers.get("Origin")
             if origin and is_allowed_cors_origin(origin):
                 response = make_response("", 200)
                 response.headers["Access-Control-Allow-Origin"] = origin
                 response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
-                response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, Accept, X-Requested-With, Origin"
+                response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, Accept, X-Requested-With, Origin, Idempotency-Key, X-Idempotency-Key, X-Request-ID"
                 response.headers["Access-Control-Allow-Credentials"] = "true"
                 response.headers["Access-Control-Max-Age"] = "86400"
                 response.headers["Vary"] = "Origin"
+                response.headers["X-Request-ID"] = g.request_id
                 return response
 
     # Global HTTP Security & CORS Response Headers Handler
     @app.after_request
     def apply_security_headers(response):
-        from flask import request
+        from flask import request, g
+
+        req_id = getattr(g, "request_id", None)
+        if req_id:
+            response.headers["X-Request-ID"] = req_id
 
         # Ensure CORS headers are present on all responses (including error responses)
         origin = request.headers.get("Origin")
@@ -104,7 +130,8 @@ def create_app(config_name=None) -> Flask:
             response.headers["Access-Control-Allow-Origin"] = origin
             response.headers["Access-Control-Allow-Credentials"] = "true"
             response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
-            response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, Accept, X-Requested-With, Origin"
+            response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, Accept, X-Requested-With, Origin, Idempotency-Key, X-Idempotency-Key, X-Request-ID"
+            response.headers["Access-Control-Expose-Headers"] = "X-Request-ID"
             response.headers["Vary"] = "Origin"
 
         if request.method == "OPTIONS":
@@ -112,15 +139,25 @@ def create_app(config_name=None) -> Flask:
 
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
-        response.headers["X-XSS-Protection"] = "1; mode=block"
+        response.headers["X-XSS-Protection"] = "0"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
         if app.config.get("FLASK_ENV") == "production":
-            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
 
-        # Add safe browser caching headers for public read-only API GET requests
-        if request.method == "GET" and response.status_code == 200:
+        # Add safe caching headers: cache public read-only catalog endpoints, never cache private customer data
+        private_paths = (
+            "/api/v1/orders", "/api/v1/cart", "/api/v1/wishlist", "/api/v1/profile",
+            "/api/v1/addresses", "/api/v1/payments", "/api/v1/admin", "/api/v1/auth",
+            "/api/v1/search-history", "/api/v1/shipments"
+        )
+        if any(request.path.startswith(p) for p in private_paths) or "Authorization" in request.headers:
+            response.headers["Cache-Control"] = "private, no-store, no-cache, must-revalidate"
+            response.headers["Pragma"] = "no-cache"
+        elif request.method == "GET" and response.status_code == 200:
             public_cache_paths = ("/api/v1/products", "/api/v1/categories", "/api/v1/content", "/api/v1/banners")
-            if any(request.path.startswith(p) for p in public_cache_paths) and "Authorization" not in request.headers:
+            if any(request.path.startswith(p) for p in public_cache_paths):
                 response.headers["Cache-Control"] = "public, max-age=120, stale-while-revalidate=300"
 
         # Apply Gzip payload compression for JSON responses if supported and payload >= 500 bytes

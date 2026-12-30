@@ -1,3 +1,4 @@
+import os
 import uuid
 from app import create_app, db
 from app.models import User
@@ -6,16 +7,18 @@ def run_admin_test():
     app = create_app()
     client = app.test_client()
 
-    admin_email = "karanrajput.officials@gmail.com"
-    admin_pwd = "Karan@2026"
+    admin_email = os.environ.get("TEST_ADMIN_EMAIL", "")
+    admin_pwd = os.environ.get("TEST_ADMIN_PASSWORD", "")
+    if not admin_email or not admin_pwd:
+        raise SystemExit("Set TEST_ADMIN_EMAIL and TEST_ADMIN_PASSWORD environment variables before running this test.")
 
     print("=" * 60)
     print("RUNNING ADMIN LOGIN & AUTHENTICATION INTEGRATION TEST")
     print("=" * 60)
 
-    # 1. Admin Login with correct credentials
-    print(f"\n[TEST 1] Admin Login with valid credentials: {admin_email}")
-    res1 = client.post("/api/v1/admin/login", json={
+    # 1. Admin Login via unified Supabase Auth login endpoint
+    print("\n[TEST 1] Admin Login with valid credentials")
+    res1 = client.post("/api/v1/auth/login", json={
         "email": admin_email,
         "password": admin_pwd
     })

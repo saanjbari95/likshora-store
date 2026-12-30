@@ -9,8 +9,10 @@ window.OrderAPI = (function() {
       return await window.APIClient.post("/coupons/validate", { code: code, cart_subtotal: cartSubtotal });
     },
 
-    createOrder: async function(orderPayload) {
-      const res = await window.APIClient.post("/orders", orderPayload);
+    createOrder: async function(orderPayload, idempotencyKey) {
+      const key = idempotencyKey || (window.APIClient && window.APIClient.createIdempotencyKey ? window.APIClient.createIdempotencyKey() : null);
+      const opts = key ? { idempotencyKey: key } : {};
+      const res = await window.APIClient.post("/orders", orderPayload, opts);
       if (res.success && res.data) {
         return window.APIClient.response(true, res.data.order || res.data, null, res.status);
       }

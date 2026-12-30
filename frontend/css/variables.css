@@ -1,18 +1,22 @@
 /* =========================================================
-   LIKSHORA — CSS Variables & Design Tokens
-   Extracted from Reference Design (Source of Truth)
+   LIKSHORA — CSS Variables & Centralized Design Tokens
+   Brand identity source of truth + standardized UI scale
    ========================================================= */
 
 :root {
   /* Brand Color Tokens */
-  --ink: #442300;          /* Deep Burgundy Maroon (Header logo & brand primary) */
-  --ink-soft: #7A222B;     /* Rich Wine Maroon */
+  --ink: #442300;          /* Deep Burgundy Maroon (Primary brand) */
+  --ink-soft: #6B2A1E;     /* Rich Wine / Accessible secondary text (>= 7:1 on --sand) */
+  --ink-muted: #6E5744;    /* Accessible muted text (>= 5.8:1 on --sand) */
   --ink-dark: #420A10;     /* Deep Shadow Maroon */
   --sand: #FBF8F3;         /* Soft Ivory / Cream Off-White */
-  --sand-deep: #FAF6F0;    /* Warm Alabaster / Beige (Cards & footer background) */
+  --sand-deep: #FAF6F0;    /* Warm Alabaster / Beige (Cards & footer) */
+  --sand-elevated: #F3ECE2;/* Subtle elevated surface */
   --stone: #E5D5C5;        /* Soft Warm Tan border */
+  --stone-strong: #C9B199; /* Stronger divider / input border */
   --brass: #C89B3C;        /* Rich Zari Gold Accent */
   --gold: #C89B3C;         /* Rich Zari Gold Accent */
+  --gold-text: #835F14;    /* Accessible dark gold for text on light backgrounds (>= 5.2:1) */
   --gold-hover: #8A5A3B;   /* Gold Hover Accent */
   --rust: #A84E33;         /* Burnt Terracotta / Rust */
   --rose: #823324;         /* Rich Chestnut */
@@ -22,18 +26,80 @@
   --clay: #A84E33;         /* Burnt Terracotta */
   --white: #FFFFFF;
 
-  /* Admin & System Feedback Tokens */
-  --danger: #A3312A;
-  --success: #3C7A4B;
-  --warn: #B5892F;
+  /* System Feedback Tokens (WCAG AA compliant) */
+  --danger: #9B2C25;
+  --danger-bg: #FDF2F1;
+  --success: #2F6B3E;
+  --success-bg: #EFF7F1;
+  --warn: #8B6418;
+  --warn-bg: #FBF5E6;
+  --info: #442300;
+  --info-bg: #F5EFE6;
 
   /* Typography Tokens */
   --font-display: 'Fraunces', serif;
   --font-body: 'Work Sans', sans-serif;
+  --text-xs: 0.72rem;
+  --text-sm: 0.84rem;
+  --text-base: 0.95rem;
+  --text-md: 1.05rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.6rem;
+  --text-2xl: clamp(1.8rem, 3.2vw, 2.4rem);
+  --text-3xl: clamp(2.2rem, 5vw, 3.6rem);
+  --fw-light: 300;
+  --fw-normal: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
 
-  /* Spacing & Radii Tokens */
+  /* Spacing Scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* Radii Tokens */
+  --radius-xs: 3px;
   --radius-sm: 4px;
   --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 18px;
+  --radius-full: 999px;
+
+  /* Elevation / Shadows */
+  --shadow-xs: 0 1px 2px rgba(52, 11, 16, 0.05);
+  --shadow-sm: 0 4px 12px rgba(52, 11, 16, 0.08);
+  --shadow-md: 0 10px 28px rgba(52, 11, 16, 0.12);
+  --shadow-lg: 0 24px 64px rgba(35, 8, 12, 0.28);
+
+  /* Z-Index Layers */
+  --z-base: 1;
+  --z-sticky: 1000;
+  --z-dropdown: 1100;
+  --z-drawer-overlay: 10001;
+  --z-drawer: 10002;
+  --z-modal: 10000;
+  --z-cmd: 11000;
+  --z-onboarding: 11500;
+  --z-tooltip: 12000;
+  --z-toast: 12500;
+
+  /* Responsive Breakpoint Reference */
+  --bp-sm: 480px;
+  --bp-md: 768px;
+  --bp-lg: 980px;
+  --bp-xl: 1100px;
+  --container-max: 1320px;
+
+  /* Shared Form & Button Tokens */
+  --control-height: 44px;
+  --focus-ring: 0 0 0 3px rgba(200, 155, 60, 0.35);
 
   /* Admin & Global Responsive Table & Graph Tokens */
   --dashboard-table-min-width: 650px;
@@ -42,4 +108,7 @@
 
   /* Animation Easing Tokens */
   --ease: cubic-bezier(.4, 0, .2, 1);
+  --dur-fast: 150ms;
+  --dur-base: 240ms;
+  --dur-slow: 400ms;
 }

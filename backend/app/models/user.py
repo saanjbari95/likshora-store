@@ -96,3 +96,58 @@ class CustomerLoginLog(db.Model):
 
     def __repr__(self):
         return f"<CustomerLoginLog User:{self.user_id} Email:{self.user_email}>"
+
+
+class CustomerActivityLog(db.Model):
+    """Safe customer activity audit trail (no passwords, tokens, or payment secrets)."""
+
+    __tablename__ = "customer_activity_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.String(64),
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=True,
+    )
+    event_type = db.Column(db.String(60), index=True, nullable=False)
+    entity_type = db.Column(db.String(40), nullable=True)
+    entity_id = db.Column(db.String(64), nullable=True)
+    metadata_json = db.Column(db.Text, nullable=True)
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        index=True,
+        nullable=False,
+    )
+
+    user = db.relationship("User")
+
+    def __repr__(self):
+        return f"<CustomerActivityLog {self.event_type} User:{self.user_id}>"
+
+
+def log_customer_activity(user_id, event_type: str, entity_type: str | None = None, entity_id=None, metadata: dict | None = None):
+    """Best-effort safe activity logger; never stores sensitive credentials or breaks main flows."""
+    import json
+    blocked_keys = {"password", "password_hash", "token", "access_token", "refresh_token", "secret", "cvv", "card_number", "pin", "signature"}
+    safe_meta = None
+    if isinstance(metadata, dict):
+        cleaned = {k: v for k, v in metadata.items() if str(k).lower() not in blocked_keys}
+        if cleaned:
+            safe_meta = json.dumps(cleaned)[:2000]
+    try:
+        entry = CustomerActivityLog(
+            user_id=str(user_id) if user_id is not None else None,
+            event_type=str(event_type)[:60],
+            entity_type=str(entity_type)[:40] if entity_type else None,
+            entity_id=str(entity_id)[:64] if entity_id is not None else None,
+            metadata_json=safe_meta,
+        )
+        db.session.add(entry)
+        db.session.commit()
+    except Exception:
+        try:
+            db.session.rollback()
+        except Exception:
+            pass

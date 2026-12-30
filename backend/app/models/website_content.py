@@ -17,6 +17,7 @@ class RotatingModel(db.Model, TimestampMixin):
     link_url = db.Column(db.String(255), nullable=True)
     display_order = db.Column(db.Integer, default=0, nullable=False)
     is_active = db.Column(db.Boolean, default=True, index=True, nullable=False)
+    version = db.Column(db.Integer, default=1, nullable=False)
 
     def __repr__(self):
         return f"<RotatingModel {self.name}>"
@@ -30,6 +31,7 @@ class SiteContent(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     key = db.Column(db.String(100), unique=True, index=True, nullable=False)
     value = db.Column(db.Text, nullable=True)
+    version = db.Column(db.Integer, default=1, nullable=False)
     updated_at = db.Column(
         db.DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

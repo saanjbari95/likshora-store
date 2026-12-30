@@ -1,5 +1,12 @@
-from flask import jsonify, current_app
+from flask import jsonify, current_app, g
 from werkzeug.exceptions import HTTPException
+
+
+def _with_request_id(payload: dict) -> dict:
+    req_id = getattr(g, "request_id", None)
+    if req_id:
+        payload["request_id"] = req_id
+    return payload
 
 
 class APIException(Exception):
@@ -25,7 +32,7 @@ class APIException(Exception):
         }
         if self.payload:
             rv["error"]["details"] = self.payload
-        return rv
+        return _with_request_id(rv)
 
 
 def register_error_handlers(app):
@@ -40,55 +47,66 @@ def register_error_handlers(app):
     @app.errorhandler(400)
     def handle_bad_request(error):
         message = getattr(error, "description", "Bad request")
-        return jsonify({
+        return jsonify(_with_request_id({
             "success": False,
             "error": {
                 "code": "BAD_REQUEST",
                 "message": message
             }
-        }), 400
+        })), 400
 
     @app.errorhandler(404)
     def handle_not_found(error):
         message = getattr(error, "description", "The requested resource was not found")
-        return jsonify({
+        return jsonify(_with_request_id({
             "success": False,
             "error": {
                 "code": "NOT_FOUND",
                 "message": message
             }
-        }), 404
+        })), 404
 
     @app.errorhandler(405)
     def handle_method_not_allowed(error):
         message = getattr(error, "description", "Method not allowed for the requested endpoint")
-        return jsonify({
+        return jsonify(_with_request_id({
             "success": False,
             "error": {
                 "code": "METHOD_NOT_ALLOWED",
                 "message": message
             }
-        }), 405
+        })), 405
+
+    @app.errorhandler(413)
+    def handle_payload_too_large(error):
+        return jsonify(_with_request_id({
+            "success": False,
+            "error": {
+                "code": "PAYLOAD_TOO_LARGE",
+                "message": "The uploaded file or request exceeds the maximum allowed size."
+            }
+        })), 413
 
     @app.errorhandler(HTTPException)
     def handle_http_exception(error):
         code_str = error.name.upper().replace(" ", "_") if error.name else "HTTP_ERROR"
-        return jsonify({
+        return jsonify(_with_request_id({
             "success": False,
             "error": {
                 "code": code_str,
                 "message": error.description or "An HTTP error occurred"
             }
-        }), error.code
+        })), error.code
 
     @app.errorhandler(Exception)
     def handle_generic_exception(error):
-        # Log unhandled error internally without exposing details to client
-        current_app.logger.error(f"Unhandled Exception: {str(error)}", exc_info=True)
-        return jsonify({
+        # Log unhandled error internally with correlation ID without exposing stack trace to client
+        req_id = getattr(g, "request_id", "unknown")
+        current_app.logger.error(f"[req:{req_id}] Unhandled Exception: {type(error).__name__}", exc_info=True)
+        return jsonify(_with_request_id({
             "success": False,
             "error": {
                 "code": "INTERNAL_SERVER_ERROR",
-                "message": "An internal server error occurred"
+                "message": "An internal server error occurred. Reference ID: " + str(req_id)
             }
-        }), 500
+        })), 500

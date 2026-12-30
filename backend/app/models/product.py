@@ -37,6 +37,7 @@ class Product(db.Model, TimestampMixin):
     is_featured = db.Column(db.Boolean, default=False, index=True, nullable=False)
     is_trending = db.Column(db.Boolean, default=False, index=True, nullable=False)
     rating = db.Column(db.Numeric(3, 1), default=4.8, nullable=True)
+    version = db.Column(db.Integer, default=1, nullable=False)
 
     # Relationships
     category = db.relationship("Category", back_populates="products")

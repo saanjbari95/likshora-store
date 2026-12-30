@@ -5,7 +5,7 @@ from flask import jsonify, request, g, current_app
 from sqlalchemy.orm import joinedload
 from app.api import api_v1
 from app.auth.decorators import require_auth
-from app.models import Order, Payment, PaymentWebhookEvent
+from app.models import Order, Payment, PaymentWebhookEvent, log_customer_activity
 from app.services import RazorpayService, ShiprocketService
 from app.extensions import db
 from app.errors import APIException
@@ -222,6 +222,7 @@ def verify_razorpay_payment():
         payment.order.order_status = "confirmed"
 
     db.session.commit()
+    log_customer_activity(payment.order.user_id, "payment_captured", "order", payment.order.id, {"amount": float(payment.amount), "currency": payment.currency, "provider": payment.provider})
 
     # Automatic Shiprocket Order Creation & Fulfillment for verified Prepaid orders
     try:

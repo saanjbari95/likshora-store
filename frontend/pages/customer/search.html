@@ -83,11 +83,68 @@
     <p class="eyebrow">Product Search</p>
     <h1>Search Our Collection</h1>
     <div class="search-input-group">
-      <input type="text" id="searchPageInput" placeholder="Search by name, fabric or style…">
+      <input type="text" id="searchPageInput" placeholder="Search by name, fabric or style…" aria-label="Search products">
       <button type="button" class="btn btn-primary" id="searchPageBtn">Search</button>
     </div>
+    <div class="lk-search-suggestions" id="lkSearchSuggestions" aria-label="Search suggestions and recent searches"></div>
   </div>
 
+  <!-- ============ SEARCH FILTER BAR (ADVANCED COLLAPSIBLE) ============ -->
+  <div class="filter-bar" role="region" aria-label="Search filters">
+    <div class="filter-groups">
+      <label class="filter-group" for="searchCategoryFilter">Collection:
+        <select id="searchCategoryFilter" class="filter-select">
+          <option value="all">All Collections</option>
+          <option value="neer">Neer</option>
+          <option value="noor">Noor</option>
+          <option value="preet">Preet</option>
+          <option value="reet">Reet</option>
+          <option value="vanya">Vanya</option>
+        </select>
+      </label>
+      <label class="filter-group" for="searchSortSelect">Sort:
+        <select id="searchSortSelect" class="sort-select">
+          <option value="featured">Relevance</option>
+          <option value="price-asc">Price: Low to High</option>
+          <option value="price-desc">Price: High to Low</option>
+          <option value="rating-desc">Top Rated</option>
+        </select>
+      </label>
+      <button type="button" class="lk-advanced-toggle" id="searchAdvToggle" aria-expanded="false" aria-controls="searchAdvPanel">
+        More Filters <span aria-hidden="true">▾</span>
+      </button>
+    </div>
+    <p class="results-count" id="searchResultCount" aria-live="polite">Showing results</p>
+  </div>
+
+  <div class="lk-advanced-panel hidden" id="searchAdvPanel">
+    <label class="lk-filter-field" for="searchMinPrice">Min Price (₹)
+      <input type="number" id="searchMinPrice" min="0" step="50" placeholder="0" style="width:110px;">
+    </label>
+    <label class="lk-filter-field" for="searchMaxPrice">Max Price (₹)
+      <input type="number" id="searchMaxPrice" min="0" step="50" placeholder="2000" style="width:110px;">
+    </label>
+    <label class="lk-filter-field" for="searchAvailability">Availability
+      <select id="searchAvailability">
+        <option value="all">All Items</option>
+        <option value="in-stock">In Stock Only</option>
+      </select>
+    </label>
+    <div class="lk-filter-field">
+      <span>Size</span>
+      <div class="lk-size-pills" id="searchSizeGroup" role="group" aria-label="Filter by size">
+        <button type="button" class="lk-size-pill active" data-search-size="">All</button>
+        <button type="button" class="lk-size-pill" data-search-size="S">S</button>
+        <button type="button" class="lk-size-pill" data-search-size="M">M</button>
+        <button type="button" class="lk-size-pill" data-search-size="L">L</button>
+        <button type="button" class="lk-size-pill" data-search-size="XL">XL</button>
+        <button type="button" class="lk-size-pill" data-search-size="XXL">XXL</button>
+      </div>
+    </div>
+    <button type="button" class="btn btn-outline" id="searchClearAllBtn" style="padding:0.55em 1em;font-size:0.76rem;">Clear All</button>
+  </div>
+
+  <div class="lk-filter-chips hidden" id="searchFilterChips" aria-label="Active search filters"></div>
 
   <!-- ============ SEARCH RESULTS PRODUCT GRID ============ -->
   <section class="products-section">
@@ -718,20 +775,22 @@
 </div>
 
 <!-- Modular Relative JavaScript Resources -->
-<script src="../../js/config.js"></script>
-<script src="../../js/utils/storage.js"></script>
-<script src="../../js/utils/formatters.js"></script>
-<script src="../../js/utils/validation.js"></script>
-<script src="../../js/utils/helpers.js"></script>
-<script src="../../js/components/toast.js"></script>
-<script src="../../js/components/modal.js"></script>
-<script src="../../js/components/loader.js"></script>
-<script src="../../js/components/pagination.js"></script>
-<script src="../../js/components/navbar.js"></script>
-<script src="../../js/components/footer.js"></script>
+<script defer src="../../js/config.js"></script>
+<script defer src="../../js/utils/storage.js"></script>
+<script defer src="../../js/utils/formatters.js"></script>
+<script defer src="../../js/utils/validation.js"></script>
+<script defer src="../../js/utils/helpers.js"></script>
+<script defer src="../../js/components/toast.js"></script>
+<script defer src="../../js/components/modal.js"></script>
+<script defer src="../../js/components/loader.js"></script>
+<script defer src="../../js/components/pagination.js"></script>
+<script defer src="../../js/components/navbar.js"></script>
+<script defer src="../../js/components/footer.js"></script>
 
-<!-- Search Page Controller -->
-<script src="../../js/customer/search.js"></script>
+<!-- Search Page Controller & API -->
+<script defer src="../../js/api/api.js"></script>
+<script defer src="../../js/api/product-api.js"></script>
+<script defer src="../../js/customer/search.js"></script>
 </body>
 </html>
 

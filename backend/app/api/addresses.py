@@ -25,10 +25,20 @@ def serialize_address(address: Address) -> dict:
 
 
 def validate_address_input(data: dict, is_update: bool = False):
-    """Validate address input fields."""
+    """Validate address input fields with strict length caps and phone checks."""
+    max_lengths = {
+        "full_name": 120,
+        "phone": 20,
+        "address_line1": 250,
+        "address_line2": 250,
+        "city": 100,
+        "state": 100,
+        "postal_code": 20,
+        "country": 100,
+    }
     if not is_update:
         required_fields = ["full_name", "phone", "address_line1", "city", "state", "postal_code", "country"]
-        missing = [field for field in required_fields if not (data.get(field) or "").strip()]
+        missing = [field for field in required_fields if not (str(data.get(field) or "")).strip()]
         if missing:
             raise APIException(
                 f"Missing required address fields: {', '.join(missing)}",
@@ -36,26 +46,21 @@ def validate_address_input(data: dict, is_update: bool = False):
                 code="VALIDATION_ERROR",
             )
 
-    if "full_name" in data and not (data["full_name"] or "").strip():
-        raise APIException("full_name cannot be empty", status_code=400, code="VALIDATION_ERROR")
+    for field in ("full_name", "phone", "address_line1", "city", "state", "postal_code", "country"):
+        if field in data:
+            val = str(data[field] or "").strip()
+            if not val:
+                raise APIException(f"{field} cannot be empty", status_code=400, code="VALIDATION_ERROR")
+            if len(val) > max_lengths[field]:
+                raise APIException(f"{field} exceeds maximum length ({max_lengths[field]})", status_code=400, code="VALIDATION_ERROR")
 
-    if "phone" in data and not (data["phone"] or "").strip():
-        raise APIException("phone cannot be empty", status_code=400, code="VALIDATION_ERROR")
+    if "address_line2" in data and data["address_line2"] is not None:
+        if len(str(data["address_line2"]).strip()) > max_lengths["address_line2"]:
+            raise APIException("address_line2 exceeds maximum length (250)", status_code=400, code="VALIDATION_ERROR")
 
-    if "address_line1" in data and not (data["address_line1"] or "").strip():
-        raise APIException("address_line1 cannot be empty", status_code=400, code="VALIDATION_ERROR")
-
-    if "city" in data and not (data["city"] or "").strip():
-        raise APIException("city cannot be empty", status_code=400, code="VALIDATION_ERROR")
-
-    if "state" in data and not (data["state"] or "").strip():
-        raise APIException("state cannot be empty", status_code=400, code="VALIDATION_ERROR")
-
-    if "postal_code" in data and not (data["postal_code"] or "").strip():
-        raise APIException("postal_code cannot be empty", status_code=400, code="VALIDATION_ERROR")
-
-    if "country" in data and not (data["country"] or "").strip():
-        raise APIException("country cannot be empty", status_code=400, code="VALIDATION_ERROR")
+    if "phone" in data:
+        from app.auth.utils import validate_phone_format
+        validate_phone_format(str(data["phone"]).strip())
 
 
 @api_v1.route("/addresses", methods=["GET"])

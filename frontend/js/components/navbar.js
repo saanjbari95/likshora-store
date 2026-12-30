@@ -15,19 +15,17 @@ window.NavbarComponent = (function() {
       });
     }
 
-    // Search Toggle
+    // Search Toggle — opens the Command Palette (transferred from Ctrl+K button)
     const searchToggle = document.getElementById("searchToggle");
     const searchClose = document.getElementById("searchClose");
     const searchPanel = document.getElementById("searchPanel");
     const searchInput = document.getElementById("searchInput");
 
-    if (searchToggle && searchPanel) {
-      searchToggle.addEventListener("click", function() {
-        if (searchPanel.classList.contains("open")) {
-          closeSearch();
-        } else {
-          openSearch();
-        }
+    if (searchToggle) {
+      searchToggle.addEventListener("click", function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openSearch();
       });
     }
 
@@ -36,12 +34,17 @@ window.NavbarComponent = (function() {
     }
 
     if (searchInput) {
+      searchInput.setAttribute("aria-label", "Search products");
       searchInput.addEventListener("input", function(e) {
         if (window.renderSearchResults) {
           window.renderSearchResults(e.target.value);
         }
       });
       searchInput.addEventListener("keydown", function(e) {
+        if (e.key === "Escape") {
+          closeSearch();
+          return;
+        }
         if (e.key === "Enter") {
           e.preventDefault();
           const query = (e.target.value || "").trim();
@@ -741,10 +744,15 @@ window.NavbarComponent = (function() {
   };
 
   function openSearch() {
-    const searchPanel = document.getElementById("searchPanel");
-    const searchInput = document.getElementById("searchInput");
-    if (searchPanel) searchPanel.classList.add("open");
-    if (searchInput) searchInput.focus();
+    if (window.CommandPalette && typeof window.CommandPalette.open === "function") {
+      window.CommandPalette.open();
+      return;
+    }
+    loadUXSuite(function() {
+      if (window.CommandPalette && typeof window.CommandPalette.open === "function") {
+        window.CommandPalette.open();
+      }
+    });
   }
 
   function closeSearch() {
@@ -941,36 +949,43 @@ window.NavbarComponent = (function() {
         const remove = e.target.closest("[data-remove]");
 
         if (!up && !down && !remove) return;
+        e.preventDefault();
+        e.stopPropagation();
 
         let cart = window.StorageUtils ? window.StorageUtils.readJSON("rv_cart", []) : [];
+        if (!Array.isArray(cart)) cart = [];
         let removedItem = null;
+        let changed = false;
 
         if (up) {
-          const id = up.dataset.qtyUp;
+          const id = String(up.dataset.qtyUp);
           const size = up.dataset.size || 'M';
-          const item = cart.find(function(i) { return String(i.id) === String(id) && (i.size || 'M') === size; });
-          if (item) item.qty = (item.qty || 1) + 1;
-        }
-
-        if (down) {
-          const id = down.dataset.qtyDown;
-          const size = down.dataset.size || 'M';
-          const item = cart.find(function(i) { return String(i.id) === String(id) && (i.size || 'M') === size; });
+          const item = cart.find(function(i) { return String(i.id) === id && (i.size || 'M') === size; });
           if (item) {
-            item.qty = (item.qty || 1) - 1;
+            item.qty = Math.max(1, Number(item.qty) || 1) + 1;
+            changed = true;
+          }
+        } else if (down) {
+          const id = String(down.dataset.qtyDown);
+          const size = down.dataset.size || 'M';
+          const item = cart.find(function(i) { return String(i.id) === id && (i.size || 'M') === size; });
+          if (item) {
+            item.qty = (Number(item.qty) || 1) - 1;
             if (item.qty <= 0) {
               removedItem = item;
-              cart = cart.filter(function(i) { return !(String(i.id) === String(id) && (i.size || 'M') === size); });
+              cart = cart.filter(function(i) { return !(String(i.id) === id && (i.size || 'M') === size); });
             }
+            changed = true;
           }
+        } else if (remove) {
+          const id = String(remove.dataset.remove);
+          const size = remove.dataset.size || 'M';
+          removedItem = cart.find(function(i) { return String(i.id) === id && (i.size || 'M') === size; });
+          cart = cart.filter(function(i) { return !(String(i.id) === id && (i.size || 'M') === size); });
+          changed = true;
         }
 
-        if (remove) {
-          const id = remove.dataset.remove;
-          const size = remove.dataset.size || 'M';
-          removedItem = cart.find(function(i) { return String(i.id) === String(id) && (i.size || 'M') === size; });
-          cart = cart.filter(function(i) { return !(String(i.id) === String(id) && (i.size || 'M') === size); });
-        }
+        if (!changed) return;
 
         if (window.StorageUtils) {
           window.StorageUtils.writeJSON("rv_cart", cart);
@@ -1193,8 +1208,35 @@ window.NavbarComponent = (function() {
     syncCartBadge();
   }
 
+  function loadUXSuite(onReady) {
+    if (window.__LK_UX_LOADED) {
+      if (typeof onReady === "function") onReady();
+      return;
+    }
+    const existing = document.querySelector('script[src*="ux-suite.js"]');
+    if (existing) {
+      if (typeof onReady === "function") existing.addEventListener("load", onReady, { once: true });
+      return;
+    }
+    const p = (window.location.pathname || "").replace(/\\/g, "/");
+    let src = "js/components/ux-suite.js";
+    if (p.includes("/pages/customer/") || p.includes("/pages/profile/") || p.includes("/pages/auth/") || p.includes("/admin/pages/")) {
+      src = "../../js/components/ux-suite.js";
+    } else if (p.includes("/admin/")) {
+      src = "../js/components/ux-suite.js";
+    }
+    const script = document.createElement("script");
+    script.src = src;
+    script.defer = true;
+    if (typeof onReady === "function") {
+      script.addEventListener("load", onReady, { once: true });
+    }
+    document.head.appendChild(script);
+  }
+
   return {
     init: function() {
+      loadUXSuite();
       ensureCartDrawerDOM();
       initHeaderControls();
       initAccountToggle();

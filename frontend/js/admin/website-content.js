@@ -1,536 +1,1298 @@
 /* =========================================================
-   LIKSHORA — Admin Website Content Controller
-   Homepage banners, hero slider CRUD, rotating models CRUD & REST API integration
+   LIKSHORA — Admin Website Content Controller (9-Section Clean Build)
+   1. Homepage Hero Banner        6. This Week's Kurta
+   2. Categories Management       7. Promotional Announcement Bar
+   3. Our Best Collection         8. Contact and Studio Details
+   4. Video Content               9. Save Changes
+   5. Nonstop Sliding Images
    ========================================================= */
 
 (function() {
   const SITE_CONTENT_KEY = "rv_site_content";
+  const ALLOWED_IMAGE_EXTS = ["jpg", "jpeg", "png", "webp"];
+  const ALLOWED_VIDEO_EXTS = ["mp4", "webm", "mov"];
+  const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+  const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
-  const DEFAULT_CONTENT = {
-    heroTitle: "Kurtas, coloured for everyday wear.",
-    heroSubtitle: "Handcrafted cotton kurtas, tunic sets, and breezy co-ords designed for effortless modern lifestyle.",
-    heroCtaText: "Explore Collection",
-    announcementText: "Low shipping charges, delivered across Mumbai",
-    announcementActive: true,
-    categoriesEyebrow: "Explore Collections",
-    categoriesTitle: "Curated Categories",
-    bestCollectionEyebrow: "Handpicked Selection",
-    bestCollectionTitle: "OUR BEST COLLECTION",
-    newArrivalsEyebrow: "New Arrivals",
-    newArrivalsTitle: "This week's kurta edit",
-    banner1: {
-      title: "Festive Kurta Edit",
-      eyebrow: "Handcrafted Selection",
-      description: "Discover handcrafted cotton kurtas with authentic embroidery and rich artisanal tones.",
-      image: "assets/images/products/model-photo-1.jpg",
-      ctaText: "Explore Edit",
-      ctaLink: "pages/customer/products.html?category=festive",
-      isActive: true
-    },
-    banner2: {
-      title: "The Craft & Silhouette Edit",
-      eyebrow: "Behind The Scenes",
-      description: "Designed for effortless movement, breathable elegance, and everyday modern luxury.",
-      image: "assets/images/products/model-photo-6.jpg",
-      ctaText: "Shop Collection",
-      ctaLink: "#shop",
-      isActive: true
-    },
-    contactEmail: "care@LIKSHORA.com",
-    contactPhone: "+91 8446664361",
-    studioAddress: "Flat No. 401/402, Building No. 7B, Sector-2, Roop Rajat Park, Maan, Boisar (East) – 401501",
-    footerBrandBio: "Kurtas, coloured for everyday wear.",
-    copyrightText: "© 2026 Likshora. All rights reserved.",
-    heroSlides: [
-      { id: "slide_1", title: "Kurtas cut for colour, comfort and everyday.", caption: "Handcrafted cotton kurtas, tunic sets, and breezy co-ords designed for effortless modern lifestyle.", image: "assets/images/products/model-photo-1.jpg", ctaText: "Shop the edit", ctaLink: "#shop", displayOrder: 0 },
-      { id: "slide_2", title: "Courtyard Serenade Edit", caption: "Embroidered stoles and rich textured fabrics designed for warm Indian afternoons.", image: "assets/images/products/model-photo-2.jpg", ctaText: "Shop Kurta Sets", ctaLink: "pages/customer/products.html?category=sets", displayOrder: 1 },
-      { id: "slide_3", title: "Timeless Pillars of Grace", caption: "Breezy silhouettes and traditional artistry crafted for contemporary wear.", image: "assets/images/products/model-photo-4.jpg", ctaText: "Discover Co-ords", ctaLink: "pages/customer/products.html?category=coords", displayOrder: 2 },
-      { id: "slide_4", title: "Pure White Artisanal Story", caption: "Lightweight cottons and crisp tailored details for everyday elegance.", image: "assets/images/products/model-photo-7.jpg", ctaText: "View New Arrivals", ctaLink: "#shop", displayOrder: 3 }
-    ],
-    rotatingModels: [
-      { id: "mod_1", name: "Model Photo 1", image: "assets/images/infinite/loop-1.jpg", displayOrder: 0 },
-      { id: "mod_2", name: "Model Photo 2", image: "assets/images/infinite/loop-2.jpg", displayOrder: 1 },
-      { id: "mod_3", name: "Model Photo 3", image: "assets/images/infinite/loop-3.jpg", displayOrder: 2 },
-      { id: "mod_4", name: "Model Photo 4", image: "assets/images/infinite/loop-4.jpg", displayOrder: 3 },
-      { id: "mod_5", name: "Model Photo 5", image: "assets/images/infinite/loop-5.jpg", displayOrder: 4 }
-    ]
+  const DEFAULT_HOMEPAGE_BANNERS = [
+    { id: "hero_1", title: "Welcome to Likshora", caption: "Where elegance meets effortless style.", image: "assets/images/hero-slide-1.jpg", ctaText: "Shop the edit", ctaLink: "#shop", displayOrder: 0 },
+    { id: "hero_2", title: "Elegance, Made for You", caption: "Timeless styles designed to make every moment beautiful.", image: "assets/images/hero-slide-2.jpg", ctaText: "Shop the edit", ctaLink: "#shop", displayOrder: 1 },
+    { id: "hero_3", title: "Where Tradition Meets Trend", caption: "Contemporary fashion inspired by timeless Indian elegance.", image: "assets/images/hero-slide-3.jpg", ctaText: "Shop the edit", ctaLink: "#shop", displayOrder: 2 },
+    { id: "hero_4", title: "Timeless Looks, Modern You", caption: "Classic charm with a modern touch.", image: "assets/images/hero-slide-4.jpg", ctaText: "Shop the edit", ctaLink: "#shop", displayOrder: 3 },
+    { id: "hero_5", title: "Everyday, But Effortless", caption: "Comfortable styles made for your everyday moments.", image: "assets/images/hero-slide-5.jpg", ctaText: "Shop the edit", ctaLink: "#shop", displayOrder: 4 }
+  ];
+
+  const state = {
+    content: {},
+    heroBanners: [],      // [{ id, title, caption, image, ctaText, ctaLink, displayOrder, _previewBlob, _uploading }]
+    heroBannersModified: false,
+    replaceHeroIdx: null,
+    categories: [],       // live DB categories enriched with type/tags metadata
+    modifiedCatIds: new Set(),
+    deletedCatIds: new Set(), // removed from homepage display only (never deletes products!)
+    categoriesModified: false,
+    newCatImageUrl: "",
+    newCatPreviewBlob: null,
+    products: [],         // live DB products (single source for selectors)
+    bestIds: [],          // selected product IDs (strings)
+    weekIds: [],          // selected product IDs (strings)
+    slides: [],           // rotatingModels array [{ id, name, image, displayOrder }]
+    heroImage: "",
+    videoUrl: "",
+    slidesModified: false,
+    isUploading: false,
+    isSaving: false,
+    replaceCategoryIdx: null,
+    replaceSlideIdx: null,
+    heroPreviewBlob: null,
+    videoPreviewBlob: null
   };
 
-  let content = window.StorageUtils ? window.StorageUtils.readJSON(SITE_CONTENT_KEY, DEFAULT_CONTENT) : DEFAULT_CONTENT;
-
-  async function loadContentFromAPI() {
-    if (window.AdminAPI && window.AdminAPI.getSiteContent) {
-      try {
-        const res = await window.AdminAPI.getSiteContent();
-        if (res.success && res.data) {
-          content = Object.assign({}, DEFAULT_CONTENT, res.data);
-          if (window.StorageUtils) {
-            window.StorageUtils.writeJSON(SITE_CONTENT_KEY, content);
-          }
-          populateFormFields();
-        }
-      } catch (err) {
-        console.warn("Could not fetch site content from REST API:", err);
-      }
+  function escapeHTML(str) {
+    if (window.Formatters && window.Formatters.escapeHTML) {
+      return window.Formatters.escapeHTML(String(str || ""));
     }
-  }
-
-  function populateFormFields() {
-    // Hero & announcement
-    const heroTitleInput = document.getElementById("contentHeroTitle");
-    const heroSubtitleInput = document.getElementById("contentHeroSubtitle");
-    const heroCtaInput = document.getElementById("contentHeroCta");
-    const announceTextInput = document.getElementById("contentAnnounceText");
-    const announceToggleInput = document.getElementById("contentAnnounceToggle");
-
-    // Banner 1 fields
-    const b1Eyebrow = document.getElementById("contentBanner1Eyebrow");
-    const b1Title = document.getElementById("contentBanner1Title");
-    const b1Desc = document.getElementById("contentBanner1Description");
-    const b1CtaText = document.getElementById("contentBanner1CtaText");
-    const b1CtaLink = document.getElementById("contentBanner1CtaLink");
-    const b1Img = document.getElementById("contentBanner1Image");
-    const b1Active = document.getElementById("contentBanner1Active");
-
-    // Banner 2 fields
-    const b2Eyebrow = document.getElementById("contentBanner2Eyebrow");
-    const b2Title = document.getElementById("contentBanner2Title");
-    const b2Desc = document.getElementById("contentBanner2Description");
-    const b2CtaText = document.getElementById("contentBanner2CtaText");
-    const b2CtaLink = document.getElementById("contentBanner2CtaLink");
-    const b2Img = document.getElementById("contentBanner2Image");
-    const b2Active = document.getElementById("contentBanner2Active");
-
-    // Section headings
-    const catEyebrow = document.getElementById("contentCategoriesEyebrow");
-    const catTitle = document.getElementById("contentCategoriesTitle");
-    const bestEyebrow = document.getElementById("contentBestColEyebrow");
-    const bestTitle = document.getElementById("contentBestColTitle");
-    const newEyebrow = document.getElementById("contentNewArrivalsEyebrow");
-    const newTitle = document.getElementById("contentNewArrivalsTitle");
-
-    // Contact & Footer
-    const emailInput = document.getElementById("contentContactEmail");
-    const phoneInput = document.getElementById("contentContactPhone");
-    const addressInput = document.getElementById("contentStudioAddress");
-    const footerBioInput = document.getElementById("contentFooterBio");
-    const copyrightInput = document.getElementById("contentCopyright");
-
-    if (heroTitleInput) heroTitleInput.value = content.heroTitle || "";
-    if (heroSubtitleInput) heroSubtitleInput.value = content.heroSubtitle || "";
-    if (heroCtaInput) heroCtaInput.value = content.heroCtaText || "";
-    if (announceTextInput) announceTextInput.value = content.announcementText || "";
-    if (announceToggleInput) announceToggleInput.checked = content.announcementActive !== false;
-
-    // Banner 1 population
-    const b1Data = content.banner1 || {};
-    if (b1Eyebrow) b1Eyebrow.value = b1Data.eyebrow || "";
-    if (b1Title) b1Title.value = b1Data.title || "";
-    if (b1Desc) b1Desc.value = b1Data.description || "";
-    if (b1CtaText) b1CtaText.value = b1Data.ctaText || b1Data.cta_text || "";
-    if (b1CtaLink) b1CtaLink.value = b1Data.ctaLink || b1Data.cta_link || "";
-    if (b1Img) b1Img.value = b1Data.image || b1Data.image_url || "";
-    if (b1Active) b1Active.checked = b1Data.isActive !== false;
-
-    // Banner 2 population
-    const b2Data = content.banner2 || {};
-    if (b2Eyebrow) b2Eyebrow.value = b2Data.eyebrow || "";
-    if (b2Title) b2Title.value = b2Data.title || "";
-    if (b2Desc) b2Desc.value = b2Data.description || "";
-    if (b2CtaText) b2CtaText.value = b2Data.ctaText || b2Data.cta_text || "";
-    if (b2CtaLink) b2CtaLink.value = b2Data.ctaLink || b2Data.cta_link || "";
-    if (b2Img) b2Img.value = b2Data.image || b2Data.image_url || "";
-    if (b2Active) b2Active.checked = b2Data.isActive !== false;
-
-    // Section headings population
-    if (catEyebrow) catEyebrow.value = content.categoriesEyebrow || "";
-    if (catTitle) catTitle.value = content.categoriesTitle || "";
-    if (bestEyebrow) bestEyebrow.value = content.bestCollectionEyebrow || "";
-    if (bestTitle) bestTitle.value = content.bestCollectionTitle || "";
-    if (newEyebrow) newEyebrow.value = content.newArrivalsEyebrow || "";
-    if (newTitle) newTitle.value = content.newArrivalsTitle || "";
-
-    // Contact & Footer population
-    if (emailInput) emailInput.value = content.contactEmail || "";
-    if (phoneInput) phoneInput.value = content.contactPhone || "";
-    if (addressInput) addressInput.value = content.studioAddress || "";
-    if (footerBioInput) footerBioInput.value = content.footerBrandBio || "";
-    if (copyrightInput) copyrightInput.value = content.copyrightText || "";
-
-    renderHeroSlidesAdmin();
-    renderRotatingModelsAdmin();
-  }
-
-  function renderHeroSlidesAdmin() {
-    const wrap = document.getElementById("heroSlidesAdminList");
-    if (!wrap) return;
-
-    if (!content.heroSlides || content.heroSlides.length === 0) {
-      wrap.innerHTML = `<p style="font-size:.84rem; color:var(--admin-ink-soft); margin:0;">No slides available. Click "+ Add New Slide" above.</p>`;
-      return;
-    }
-
-    wrap.innerHTML = content.heroSlides.map(function(slide, idx) {
-      let src = slide.image || slide.image_url;
-      if (src && !src.startsWith("http") && !src.startsWith("data:") && !src.startsWith("../")) {
-        src = "../../" + src;
-      }
-      return `
-        <div style="display:flex; flex-direction:column; gap:.6em; background:var(--white); border:1px solid var(--admin-border); padding:1em; border-radius:var(--radius-sm);" data-slide-idx="${idx}">
-          <div style="display:flex; gap:1em; align-items:flex-start;">
-            <div style="width:70px; aspect-ratio:3/4; border-radius:4px; overflow:hidden; background:var(--sand-deep); flex-shrink:0;">
-              <img src="${src}" style="width:100%; height:100%; object-fit:cover;">
-            </div>
-
-            <div style="flex:1; display:flex; flex-direction:column; gap:.6em;">
-              <div style="display:grid; grid-template-columns:2fr 1fr; gap:.6em;">
-                <label style="font-size:.78rem; font-weight:600; color:var(--admin-ink-soft);">Slide Heading / Title
-                  <input type="text" class="auth-input slide-title-input" data-idx="${idx}" value="${window.Formatters ? window.Formatters.escapeHTML(slide.title || '') : (slide.title || '')}" style="font-size:.84rem;">
-                </label>
-                <label style="font-size:.78rem; font-weight:600; color:var(--admin-ink-soft);">Sort Order
-                  <input type="number" class="auth-input slide-order-input" data-idx="${idx}" value="${slide.displayOrder !== undefined ? slide.displayOrder : idx}" style="font-size:.84rem;">
-                </label>
-              </div>
-
-              <label style="font-size:.78rem; font-weight:600; color:var(--admin-ink-soft);">Subtitle / Description / Caption
-                <textarea class="auth-input slide-caption-input" data-idx="${idx}" rows="2" style="font-size:.84rem; font-family:var(--font-body);">${window.Formatters ? window.Formatters.escapeHTML(slide.caption || slide.subtitle || '') : (slide.caption || slide.subtitle || '')}</textarea>
-              </label>
-
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:.6em;">
-                <label style="font-size:.78rem; font-weight:600; color:var(--admin-ink-soft);">Button Label
-                  <input type="text" class="auth-input slide-cta-input" data-idx="${idx}" value="${window.Formatters ? window.Formatters.escapeHTML(slide.ctaText || slide.cta_text || '') : (slide.ctaText || slide.cta_text || '')}" style="font-size:.84rem;">
-                </label>
-                <label style="font-size:.78rem; font-weight:600; color:var(--admin-ink-soft);">Button Target URL / Link
-                  <input type="text" class="auth-input slide-link-input" data-idx="${idx}" value="${window.Formatters ? window.Formatters.escapeHTML(slide.ctaLink || slide.cta_link || '') : (slide.ctaLink || slide.cta_link || '')}" style="font-size:.84rem;">
-                </label>
-              </div>
-
-              <div style="display:flex; gap:.6em; align-items:center; margin-top:.2em;">
-                <label class="btn-admin-secondary" style="font-size:.72rem; padding:.3em .7em; cursor:pointer;">
-                  📁 Browse &amp; Replace Image
-                  <input type="file" class="slide-file-input" accept="image/*" style="display:none;" data-idx="${idx}">
-                </label>
-                <button type="button" class="btn-admin-secondary preview-slide-btn" style="font-size:.72rem; padding:.3em .7em;" data-idx="${idx}">🔍 Preview Image</button>
-                <button type="button" class="btn-admin-danger delete-slide-btn" data-idx="${idx}" style="padding:.3em .7em; font-size:.72rem; margin-left:auto;">✕ Delete Slide</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-    }).join("");
-  }
-
-  function renderRotatingModelsAdmin() {
-    const wrap = document.getElementById("rotatingModelsAdminList");
-    if (!wrap) return;
-
-    if (!content.rotatingModels || content.rotatingModels.length === 0) {
-      wrap.innerHTML = `<p style="font-size:.84rem; color:var(--admin-ink-soft); margin:0;">No model photos added. Click "+ Add Model Photo" above.</p>`;
-      return;
-    }
-
-    wrap.innerHTML = content.rotatingModels.map(function(mod, idx) {
-      let src = mod.image || mod.image_url;
-      if (src && !src.startsWith("http") && !src.startsWith("data:") && !src.startsWith("../")) {
-        src = "../../" + src;
-      }
-      return `
-        <div style="display:flex; gap:1em; align-items:center; background:var(--white); border:1px solid var(--admin-border); padding:.8em; border-radius:var(--radius-sm);" data-model-idx="${idx}">
-          <div style="width:50px; aspect-ratio:3/4; border-radius:4px; overflow:hidden; background:var(--sand-deep); flex-shrink:0;">
-            <img src="${src}" style="width:100%; height:100%; object-fit:cover;">
-          </div>
-          <div style="flex:1;">
-            <label style="font-size:.78rem; font-weight:600; color:var(--admin-ink-soft); display:block; margin-bottom:.3em;">Model Name / Label</label>
-            <input type="text" class="auth-input model-name-input" data-idx="${idx}" value="${window.Formatters ? window.Formatters.escapeHTML(mod.name || '') : (mod.name || '')}" style="font-size:.84rem;">
-            <div style="display:flex; gap:.6em; align-items:center; margin-top:.4em;">
-              <label class="btn-admin-secondary" style="font-size:.72rem; padding:.2em .6em; cursor:pointer;">
-                📁 Browse &amp; Replace Image
-                <input type="file" class="model-file-input" accept="image/*" style="display:none;" data-idx="${idx}">
-              </label>
-              <button type="button" class="btn-admin-secondary preview-model-btn" style="font-size:.72rem; padding:.2em .6em;" data-idx="${idx}">🔍 Preview</button>
-            </div>
-          </div>
-          <button type="button" class="btn-admin-danger delete-model-btn" data-idx="${idx}" style="padding:.4em .8em; font-size:.78rem;">✕ Delete</button>
-        </div>
-      `;
-    }).join("");
-  }
-
-  async function handleImageFileUpload(file, type, idx) {
-    if (!file) return;
-    let url = "";
-
-    if (window.AdminAPI && window.AdminAPI.uploadImage) {
-      try {
-        const uploadRes = await window.AdminAPI.uploadImage(file);
-        if (uploadRes.success && uploadRes.data && uploadRes.data.url) {
-          url = uploadRes.data.url;
-        }
-      } catch (e) {
-        console.warn("Upload via AdminAPI failed, falling back to local DataURL reader:", e);
-      }
-    }
-
-    if (!url) {
-      url = await new Promise(function(resolve) {
-        const reader = new FileReader();
-        reader.onload = function(evt) { resolve(evt.target.result); };
-        reader.readAsDataURL(file);
-      });
-    }
-
-    if (type === "slide" && content.heroSlides && content.heroSlides[idx]) {
-      content.heroSlides[idx].image = url;
-      renderHeroSlidesAdmin();
-      if (window.Toast) window.Toast.show("Hero slide image updated successfully!");
-    } else if (type === "model" && content.rotatingModels && content.rotatingModels[idx]) {
-      content.rotatingModels[idx].image = url;
-      renderRotatingModelsAdmin();
-      if (window.Toast) window.Toast.show("Model photo updated successfully!");
-    } else if (type === "banner1") {
-      if (!content.banner1) content.banner1 = {};
-      content.banner1.image = url;
-      const b1Input = document.getElementById("contentBanner1Image");
-      if (b1Input) b1Input.value = url;
-      if (window.Toast) window.Toast.show("Banner 1 image uploaded successfully!");
-    } else if (type === "banner2") {
-      if (!content.banner2) content.banner2 = {};
-      content.banner2.image = url;
-      const b2Input = document.getElementById("contentBanner2Image");
-      if (b2Input) b2Input.value = url;
-      if (window.Toast) window.Toast.show("Banner 2 image uploaded successfully!");
-    }
-  }
-
-  function initSlidersAndModelsEvents() {
-    const addSlideBtn = document.getElementById("addHeroSlideBtn");
-    if (addSlideBtn) {
-      addSlideBtn.addEventListener("click", function() {
-        if (!content.heroSlides) content.heroSlides = [];
-        content.heroSlides.push({
-          id: "slide_" + Date.now(),
-          title: "New Hero Slide Title",
-          caption: "New Hero Slide Subtitle / Description",
-          image: "assets/images/products/model-photo-1.jpg",
-          ctaText: "Shop the edit",
-          ctaLink: "#shop",
-          displayOrder: content.heroSlides.length
-        });
-        renderHeroSlidesAdmin();
-        if (window.Toast) window.Toast.show("New hero slide added!");
-      });
-    }
-
-    const addModelBtn = document.getElementById("addModelPhotoBtn");
-    if (addModelBtn) {
-      addModelBtn.addEventListener("click", function() {
-        if (!content.rotatingModels) content.rotatingModels = [];
-        content.rotatingModels.push({
-          id: "mod_" + Date.now(),
-          name: "New Model Photo",
-          image: "assets/images/products/model-photo-2.jpg",
-          displayOrder: content.rotatingModels.length
-        });
-        renderRotatingModelsAdmin();
-        if (window.Toast) window.Toast.show("New model photo added!");
-      });
-    }
-
-    // Banner 1 & Banner 2 File Upload listeners
-    const b1File = document.getElementById("contentBanner1File");
-    if (b1File) {
-      b1File.addEventListener("change", async function(e) {
-        if (e.target.files && e.target.files[0]) {
-          await handleImageFileUpload(e.target.files[0], "banner1");
-        }
-      });
-    }
-
-    const b2File = document.getElementById("contentBanner2File");
-    if (b2File) {
-      b2File.addEventListener("change", async function(e) {
-        if (e.target.files && e.target.files[0]) {
-          await handleImageFileUpload(e.target.files[0], "banner2");
-        }
-      });
-    }
-
-    const slidesList = document.getElementById("heroSlidesAdminList");
-    if (slidesList) {
-      slidesList.addEventListener("click", function(e) {
-        const deleteBtn = e.target.closest(".delete-slide-btn");
-        const previewBtn = e.target.closest(".preview-slide-btn");
-
-        if (deleteBtn) {
-          const idx = parseInt(deleteBtn.dataset.idx, 10);
-          content.heroSlides.splice(idx, 1);
-          renderHeroSlidesAdmin();
-          if (window.Toast) window.Toast.show("Slide deleted");
-        }
-
-        if (previewBtn) {
-          const idx = parseInt(previewBtn.dataset.idx, 10);
-          const slide = content.heroSlides[idx];
-          if (slide) {
-            let src = slide.image || slide.image_url;
-            if (src && !src.startsWith("http") && !src.startsWith("data:") && !src.startsWith("../")) src = "../../" + src;
-            window.open(src, '_blank');
-          }
-        }
-      });
-
-      slidesList.addEventListener("change", async function(e) {
-        const fileInput = e.target.closest(".slide-file-input");
-        const titleInput = e.target.closest(".slide-title-input");
-        const captionInput = e.target.closest(".slide-caption-input");
-        const ctaInput = e.target.closest(".slide-cta-input");
-        const linkInput = e.target.closest(".slide-link-input");
-        const orderInput = e.target.closest(".slide-order-input");
-
-        if (titleInput) {
-          const idx = parseInt(titleInput.dataset.idx, 10);
-          if (content.heroSlides[idx]) content.heroSlides[idx].title = titleInput.value.trim();
-        }
-        if (captionInput) {
-          const idx = parseInt(captionInput.dataset.idx, 10);
-          if (content.heroSlides[idx]) content.heroSlides[idx].caption = captionInput.value.trim();
-        }
-        if (ctaInput) {
-          const idx = parseInt(ctaInput.dataset.idx, 10);
-          if (content.heroSlides[idx]) content.heroSlides[idx].ctaText = ctaInput.value.trim();
-        }
-        if (linkInput) {
-          const idx = parseInt(linkInput.dataset.idx, 10);
-          if (content.heroSlides[idx]) content.heroSlides[idx].ctaLink = linkInput.value.trim();
-        }
-        if (orderInput) {
-          const idx = parseInt(orderInput.dataset.idx, 10);
-          if (content.heroSlides[idx]) content.heroSlides[idx].displayOrder = parseInt(orderInput.value, 10) || 0;
-        }
-
-        if (fileInput && fileInput.files && fileInput.files[0]) {
-          const idx = parseInt(fileInput.dataset.idx, 10);
-          await handleImageFileUpload(fileInput.files[0], "slide", idx);
-        }
-      });
-    }
-
-    const modelsList = document.getElementById("rotatingModelsAdminList");
-    if (modelsList) {
-      modelsList.addEventListener("click", function(e) {
-        const deleteBtn = e.target.closest(".delete-model-btn");
-        const previewBtn = e.target.closest(".preview-model-btn");
-
-        if (deleteBtn) {
-          const idx = parseInt(deleteBtn.dataset.idx, 10);
-          content.rotatingModels.splice(idx, 1);
-          renderRotatingModelsAdmin();
-          if (window.Toast) window.Toast.show("Model photo deleted");
-        }
-
-        if (previewBtn) {
-          const idx = parseInt(previewBtn.dataset.idx, 10);
-          const mod = content.rotatingModels[idx];
-          if (mod) {
-            let src = mod.image || mod.image_url;
-            if (src && !src.startsWith("http") && !src.startsWith("data:") && !src.startsWith("../")) src = "../../" + src;
-            window.open(src, '_blank');
-          }
-        }
-      });
-
-      modelsList.addEventListener("change", async function(e) {
-        const fileInput = e.target.closest(".model-file-input");
-        const nameInput = e.target.closest(".model-name-input");
-
-        if (nameInput) {
-          const idx = parseInt(nameInput.dataset.idx, 10);
-          if (content.rotatingModels[idx]) {
-            content.rotatingModels[idx].name = nameInput.value.trim();
-          }
-        }
-
-        if (fileInput && fileInput.files && fileInput.files[0]) {
-          const idx = parseInt(fileInput.dataset.idx, 10);
-          await handleImageFileUpload(fileInput.files[0], "model", idx);
-        }
-      });
-    }
-  }
-
-  function initContentSaveForm() {
-    const form = document.getElementById("websiteContentForm");
-    if (!form) return;
-
-    form.addEventListener("submit", async function(e) {
-      e.preventDefault();
-
-      content.heroTitle = document.getElementById("contentHeroTitle").value.trim();
-      content.heroSubtitle = document.getElementById("contentHeroSubtitle").value.trim();
-      content.heroCtaText = document.getElementById("contentHeroCta").value.trim();
-      content.announcementText = document.getElementById("contentAnnounceText").value.trim();
-      content.announcementActive = document.getElementById("contentAnnounceToggle").checked;
-
-      // Banner 1 gathering
-      content.banner1 = {
-        eyebrow: document.getElementById("contentBanner1Eyebrow").value.trim(),
-        title: document.getElementById("contentBanner1Title").value.trim(),
-        description: document.getElementById("contentBanner1Description").value.trim(),
-        ctaText: document.getElementById("contentBanner1CtaText").value.trim(),
-        ctaLink: document.getElementById("contentBanner1CtaLink").value.trim(),
-        image: document.getElementById("contentBanner1Image").value.trim(),
-        isActive: document.getElementById("contentBanner1Active").checked
-      };
-
-      // Banner 2 gathering
-      content.banner2 = {
-        eyebrow: document.getElementById("contentBanner2Eyebrow").value.trim(),
-        title: document.getElementById("contentBanner2Title").value.trim(),
-        description: document.getElementById("contentBanner2Description").value.trim(),
-        ctaText: document.getElementById("contentBanner2CtaText").value.trim(),
-        ctaLink: document.getElementById("contentBanner2CtaLink").value.trim(),
-        image: document.getElementById("contentBanner2Image").value.trim(),
-        isActive: document.getElementById("contentBanner2Active").checked
-      };
-
-      // Section headings gathering
-      content.categoriesEyebrow = document.getElementById("contentCategoriesEyebrow").value.trim();
-      content.categoriesTitle = document.getElementById("contentCategoriesTitle").value.trim();
-      content.bestCollectionEyebrow = document.getElementById("contentBestColEyebrow").value.trim();
-      content.bestCollectionTitle = document.getElementById("contentBestColTitle").value.trim();
-      content.newArrivalsEyebrow = document.getElementById("contentNewArrivalsEyebrow").value.trim();
-      content.newArrivalsTitle = document.getElementById("contentNewArrivalsTitle").value.trim();
-
-      // Contact & footer gathering
-      content.contactEmail = document.getElementById("contentContactEmail").value.trim();
-      content.contactPhone = document.getElementById("contentContactPhone").value.trim();
-      content.studioAddress = document.getElementById("contentStudioAddress").value.trim();
-      content.footerBrandBio = document.getElementById("contentFooterBio").value.trim();
-      content.copyrightText = document.getElementById("contentCopyright").value.trim();
-
-      if (window.AdminAPI && window.AdminAPI.updateSiteContent) {
-        try {
-          const res = await window.AdminAPI.updateSiteContent(content);
-          if (res.success) {
-            await loadContentFromAPI();
-          }
-        } catch (err) {
-          console.warn("Could not save site content to API:", err);
-        }
-      }
-
-      if (window.StorageUtils) {
-        window.StorageUtils.writeJSON(SITE_CONTENT_KEY, content);
-      }
-
-      if (window.Toast) window.Toast.show("Website content configuration saved successfully!");
+    return String(str || "").replace(/[&<>"']/g, function(ch) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[ch];
     });
   }
 
+  function showNotice(msg, type) {
+    if (window.Toast && window.Toast.show) {
+      window.Toast.show(msg, type || "info");
+    }
+  }
+
+  function formatINR(val) {
+    if (window.Formatters && window.Formatters.formatINR) {
+      return window.Formatters.formatINR(Number(val) || 0);
+    }
+    return "₹" + (Number(val) || 0);
+  }
+
+  function resolveMediaSrc(url) {
+    if (!url) return "";
+    const trimmed = String(url).trim();
+    if (!trimmed) return "";
+    if (
+      trimmed.startsWith("http://") ||
+      trimmed.startsWith("https://") ||
+      trimmed.startsWith("blob:") ||
+      trimmed.startsWith("data:")
+    ) {
+      return trimmed;
+    }
+    if (trimmed.startsWith("../")) return trimmed;
+    if (trimmed.startsWith("/")) return "../.." + trimmed;
+    return "../../" + trimmed;
+  }
+
+  function validateFile(file, allowedExts, maxBytes, label) {
+    if (!file) return `No ${label} selected.`;
+    const parts = String(file.name || "").split(".");
+    const ext = parts.length > 1 ? parts.pop().toLowerCase() : "";
+    if (allowedExts.indexOf(ext) === -1) {
+      return `Invalid ${label} format. Allowed: ${allowedExts.map(function(e) { return e.toUpperCase(); }).join(", ")}.`;
+    }
+    if (file.size > maxBytes) {
+      return `${label.charAt(0).toUpperCase() + label.slice(1)} exceeds ${Math.round(maxBytes / (1024 * 1024))}MB limit.`;
+    }
+    return null;
+  }
+
+  function dedupeIds(list) {
+    const seen = new Set();
+    const out = [];
+    (list || []).forEach(function(raw) {
+      const id = String(raw).trim();
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        out.push(id);
+      }
+    });
+    return out;
+  }
+
+  window.WebsiteContentHelpers = {
+    dedupeIds: dedupeIds,
+    validateFile: validateFile,
+    resolveMediaSrc: resolveMediaSrc
+  };
+
+  function setStatusBanner(msg, isError) {
+    const el = document.getElementById("wcStatusBanner");
+    if (!el) return;
+    if (!msg) {
+      el.classList.add("hidden");
+      el.classList.remove("is-error");
+      el.textContent = "";
+      return;
+    }
+    el.textContent = msg;
+    el.classList.toggle("is-error", !!isError);
+    el.classList.remove("hidden");
+  }
+
+  function markDirty(text) {
+    const hint = document.getElementById("wcDirtyHint");
+    if (hint) {
+      hint.textContent = text || "Unsaved changes — click Save Changes to publish.";
+    }
+  }
+
+  function initSidebarToggle() {
+    const toggleBtn = document.getElementById("adminMenuToggle");
+    const sidebar = document.getElementById("adminSidebar");
+    const overlay = document.getElementById("adminSidebarOverlay");
+    if (toggleBtn && sidebar && !toggleBtn.dataset.lkNavBound) {
+      toggleBtn.dataset.lkNavBound = "1";
+      toggleBtn.addEventListener("click", function(e) {
+        e.stopPropagation();
+        sidebar.classList.toggle("open");
+        toggleBtn.classList.toggle("open");
+        if (overlay) overlay.classList.toggle("open");
+      });
+    }
+    if (overlay && sidebar && !overlay.dataset.lkNavBound) {
+      overlay.dataset.lkNavBound = "1";
+      overlay.addEventListener("click", function() {
+        sidebar.classList.remove("open");
+        if (toggleBtn) toggleBtn.classList.remove("open");
+        overlay.classList.remove("open");
+      });
+    }
+  }
+
+  /* ---------- Rendering Functions ---------- */
+
+  function renderHero() {
+    const wrap = document.getElementById("wcHeroBannersList");
+    const countEl = document.getElementById("wcHeroCount");
+    if (!wrap) return;
+
+    if (countEl) {
+      countEl.textContent = `${state.heroBanners.length} ${state.heroBanners.length === 1 ? "banner" : "banners"}`;
+    }
+
+    if (state.heroBanners.length === 0) {
+      wrap.innerHTML = `<div class="wc-empty-box">No hero banners configured. Click <strong>+ Add Banner</strong> above to add one.</div>`;
+      return;
+    }
+
+    wrap.innerHTML = state.heroBanners.map(function(banner, idx) {
+      const thumb = banner._previewBlob || resolveMediaSrc(banner.image);
+      return `
+        <div class="wc-hero-card" data-hero-idx="${idx}">
+          <div class="wc-hero-card-thumb">
+            ${thumb ? `<img src="${escapeHTML(thumb)}" alt="Hero banner ${idx + 1}">` : `<span class="wc-preview-empty">No image</span>`}
+            <span class="wc-slide-order-tag">#${idx + 1}</span>
+          </div>
+          <div class="wc-hero-card-body">
+            <label class="prod-field" style="font-size:.68rem;">Banner ${idx + 1} Tagline
+              <input type="text" class="prod-input wc-hero-tagline-input" data-idx="${idx}" value="${escapeHTML(banner.caption || banner.title || "")}" style="height:32px; font-size:.78rem;" placeholder="Enter banner tagline…">
+            </label>
+            <div class="wc-hero-card-actions">
+              <button type="button" class="wc-btn-mini" data-hero-action="replace" data-idx="${idx}">Replace Image</button>
+              <button type="button" class="wc-btn-mini" data-hero-action="left" data-idx="${idx}" title="Move earlier" aria-label="Move banner ${idx + 1} earlier" ${idx === 0 ? "disabled" : ""}>←</button>
+              <button type="button" class="wc-btn-mini" data-hero-action="right" data-idx="${idx}" title="Move later" aria-label="Move banner ${idx + 1} later" ${idx === state.heroBanners.length - 1 ? "disabled" : ""}>→</button>
+              <button type="button" class="wc-btn-mini danger" data-hero-action="delete" data-idx="${idx}" title="Delete banner">Delete Banner</button>
+              ${banner._uploading ? `<span class="wc-meta">Uploading…</span>` : ""}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderCategories() {
+    const wrap = document.getElementById("wcCategoriesList");
+    const countEl = document.getElementById("wcCategoriesCount");
+    if (!wrap) return;
+
+    if (countEl) {
+      countEl.textContent = `${state.categories.length} ${state.categories.length === 1 ? "category" : "categories"}`;
+    }
+
+    if (state.categories.length === 0) {
+      wrap.innerHTML = `<div class="wc-empty-box">No categories displayed on the homepage. Click <strong>+ Add Category</strong> above to add one.</div>`;
+      return;
+    }
+
+    wrap.innerHTML = state.categories.map(function(cat, idx) {
+      const thumb = cat._previewBlob || resolveMediaSrc(cat.image_url);
+      return `
+        <div class="wc-cat-card" data-cat-idx="${idx}">
+          <div class="wc-cat-thumb">
+            ${thumb ? `<img src="${escapeHTML(thumb)}" alt="${escapeHTML(cat.name)}">` : ""}
+          </div>
+          <div class="wc-cat-fields">
+            <label class="prod-field" style="font-size:.68rem;">Category Name
+              <input type="text" class="prod-input wc-cat-name-input" data-idx="${idx}" value="${escapeHTML(cat.name || "")}" style="height:29px; font-size:.78rem;" placeholder="e.g. Neer">
+            </label>
+            <label class="prod-field" style="font-size:.68rem;">Category Type
+              <input type="text" class="prod-input wc-cat-type-input" data-idx="${idx}" value="${escapeHTML(cat.type || "")}" style="height:29px; font-size:.78rem;" placeholder="e.g. Dailywear">
+            </label>
+            <label class="prod-field" style="font-size:.68rem;">Category Tags
+              <input type="text" class="prod-input wc-cat-tags-input" data-idx="${idx}" value="${escapeHTML(cat.tags || "")}" style="height:29px; font-size:.78rem;" placeholder="e.g. Cotton, Everyday">
+            </label>
+            <div class="wc-inline-actions" style="gap:.35em; margin-top:.1em;">
+              <button type="button" class="wc-btn-mini" data-cat-replace="${idx}">Replace Category</button>
+              <button type="button" class="wc-btn-mini danger" data-cat-delete="${idx}">Delete Category</button>
+              ${cat._uploading ? `<span class="wc-meta">Uploading…</span>` : ""}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function populateProductSelects() {
+    const optionsHTML = ['<option value="">Choose a product from database…</option>']
+      .concat(state.products.map(function(p) {
+        return `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)} — ${escapeHTML(formatINR(p.price))}</option>`;
+      }))
+      .join("");
+
+    const bestSel = document.getElementById("wcBestColSelect");
+    const weekSel = document.getElementById("wcWeekKurtaSelect");
+    if (bestSel) bestSel.innerHTML = optionsHTML;
+    if (weekSel) weekSel.innerHTML = optionsHTML;
+  }
+
+  function getProductById(id) {
+    return state.products.find(function(p) { return String(p.id) === String(id); }) || null;
+  }
+
+  function renderSelectedProducts(containerId, countId, idList, keyName) {
+    const wrap = document.getElementById(containerId);
+    const countEl = document.getElementById(countId);
+    if (!wrap) return;
+
+    const validIds = idList.filter(function(id) { return !!getProductById(id); });
+    if (countEl) {
+      countEl.textContent = `${validIds.length} selected`;
+    }
+
+    if (validIds.length === 0) {
+      wrap.innerHTML = `<div class="wc-empty-box">No products selected yet. Choose existing products above to curate this section.</div>`;
+      return;
+    }
+
+    wrap.innerHTML = validIds.map(function(id, idx) {
+      const p = getProductById(id);
+      const rawImg = p.primary_image_url || p.image || (Array.isArray(p.images) && p.images[0] ? (typeof p.images[0] === "string" ? p.images[0] : (p.images[0].url || p.images[0].image_url)) : "");
+      const thumb = resolveMediaSrc(rawImg);
+
+      // Build inline replace dropdown excluding already-selected products (except current)
+      const replaceOptions = state.products.filter(function(cand) {
+        return String(cand.id) === String(id) || validIds.indexOf(String(cand.id)) === -1;
+      }).map(function(cand) {
+        const sel = String(cand.id) === String(id) ? "selected" : "";
+        return `<option value="${escapeHTML(cand.id)}" ${sel}>${escapeHTML(cand.name)}</option>`;
+      }).join("");
+
+      return `
+        <div class="wc-prod-item" data-list="${keyName}" data-idx="${idx}">
+          <div class="wc-prod-thumb">
+            ${thumb ? `<img src="${escapeHTML(thumb)}" alt="${escapeHTML(p.name)}">` : ""}
+          </div>
+          <div class="wc-prod-info">
+            <p class="wc-prod-name" title="${escapeHTML(p.name)}">${escapeHTML(p.name)}</p>
+            <p class="wc-prod-price">${escapeHTML(formatINR(p.price))}</p>
+            <div class="wc-prod-actions">
+              <select class="prod-input wc-replace-prod-select" data-list="${keyName}" data-idx="${idx}" aria-label="Replace ${escapeHTML(p.name)}" style="height:26px; font-size:.68rem; padding:0 .4em; flex:1; min-width:0;">
+                ${replaceOptions}
+              </select>
+              <button type="button" class="wc-btn-mini danger" data-remove-prod="${keyName}" data-idx="${idx}" title="Remove product" aria-label="Remove ${escapeHTML(p.name)}">&times;</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderVideo() {
+    const videoEl = document.getElementById("wcVideoPreview");
+    const emptyEl = document.getElementById("wcVideoEmpty");
+    const labelEl = document.getElementById("wcVideoFileLabel");
+    if (!videoEl || !emptyEl) return;
+
+    const src = state.videoPreviewBlob || resolveMediaSrc(state.videoUrl);
+    if (src) {
+      videoEl.src = src;
+      videoEl.classList.remove("hidden");
+      emptyEl.classList.add("hidden");
+      if (labelEl) {
+        labelEl.textContent = state.videoPreviewBlob
+          ? "Previewing newly uploaded video — click Save Changes to publish."
+          : `Current video: ${state.videoUrl}`;
+      }
+    } else {
+      videoEl.removeAttribute("src");
+      videoEl.classList.add("hidden");
+      emptyEl.classList.remove("hidden");
+      if (labelEl) labelEl.textContent = "No published video configured.";
+    }
+  }
+
+  function renderSlides() {
+    const wrap = document.getElementById("wcSlidesList");
+    const countEl = document.getElementById("wcSlidesCount");
+    if (!wrap) return;
+
+    if (countEl) {
+      countEl.textContent = `${state.slides.length} ${state.slides.length === 1 ? "image" : "images"}`;
+    }
+
+    if (state.slides.length === 0) {
+      wrap.innerHTML = `<div class="wc-empty-box">No sliding images configured. Click <strong>Add Images</strong> to upload.</div>`;
+      return;
+    }
+
+    wrap.innerHTML = state.slides.map(function(slide, idx) {
+      const thumb = slide._previewBlob || resolveMediaSrc(slide.image || slide.image_url);
+      return `
+        <div class="wc-slide-tile" data-slide-idx="${idx}">
+          <div class="wc-slide-media">
+            ${thumb ? `<img src="${escapeHTML(thumb)}" alt="Sliding image ${idx + 1}">` : ""}
+            <span class="wc-slide-order-tag">#${idx + 1}</span>
+          </div>
+          <div class="wc-slide-controls">
+            <button type="button" data-slide-action="left" data-idx="${idx}" title="Move earlier" aria-label="Move image ${idx + 1} left" ${idx === 0 ? "disabled" : ""}>←</button>
+            <button type="button" data-slide-action="right" data-idx="${idx}" title="Move later" aria-label="Move image ${idx + 1} right" ${idx === state.slides.length - 1 ? "disabled" : ""}>→</button>
+            <button type="button" data-slide-action="replace" data-idx="${idx}" title="Replace image" aria-label="Replace image ${idx + 1}">↻</button>
+            <button type="button" class="danger" data-slide-action="remove" data-idx="${idx}" title="Remove image" aria-label="Remove image ${idx + 1}">&times;</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderAnnouncement() {
+    const textEl = document.getElementById("wcAnnounceText");
+    const toggleEl = document.getElementById("wcAnnounceActive");
+    const labelEl = document.getElementById("wcAnnounceStateLabel");
+    const previewEl = document.getElementById("wcAnnouncePreview");
+    const previewTextEl = document.getElementById("wcAnnouncePreviewText");
+
+    if (textEl) textEl.value = state.content.announcementText || "";
+    const isVisible = state.content.announcementActive !== false;
+    if (toggleEl) toggleEl.checked = isVisible;
+    if (labelEl) labelEl.textContent = isVisible ? "Show" : "Hide";
+    if (previewEl) previewEl.classList.toggle("is-hidden", !isVisible);
+    if (previewTextEl) previewTextEl.textContent = (state.content.announcementText || "").trim() || "(Empty announcement message)";
+  }
+
+  function renderContact() {
+    const c = state.content;
+    const setVal = function(id, val) {
+      const el = document.getElementById(id);
+      if (el) el.value = val || "";
+    };
+    setVal("wcContactPhone", c.contactPhone);
+    setVal("wcContactEmail", c.contactEmail);
+    setVal("wcStudioAddress", c.studioAddress);
+    setVal("wcContactHours", c.contactHours);
+    setVal("wcSocialInstagram", c.socialInstagram);
+    setVal("wcSocialFacebook", c.socialFacebook);
+    setVal("wcSocialWhatsapp", c.socialWhatsapp);
+  }
+
+  function renderAll() {
+    renderHero();
+    renderCategories();
+    populateProductSelects();
+    renderSelectedProducts("wcBestColList", "wcBestColCount", state.bestIds, "best");
+    renderVideo();
+    renderSlides();
+    renderSelectedProducts("wcWeekKurtaList", "wcWeekKurtaCount", state.weekIds, "week");
+    renderAnnouncement();
+    renderContact();
+  }
+
+  /* ---------- Load Live Data From Backend ---------- */
+  async function loadAllData() {
+    setStatusBanner("Loading live website content…", false);
+
+    try {
+      const results = await Promise.all([
+        window.AdminAPI && window.AdminAPI.getSiteContent ? window.AdminAPI.getSiteContent() : Promise.resolve({ success: false }),
+        window.AdminAPI && window.AdminAPI.getCategories ? window.AdminAPI.getCategories() : Promise.resolve({ success: false }),
+        window.AdminAPI && window.AdminAPI.getAdminProducts ? window.AdminAPI.getAdminProducts() : Promise.resolve({ success: false })
+      ]);
+
+      const contentRes = results[0];
+      const catRes = results[1];
+      const prodRes = results[2];
+
+      if (contentRes && contentRes.success && contentRes.data) {
+        state.content = Object.assign({}, contentRes.data);
+      } else if (window.StorageUtils) {
+        state.content = window.StorageUtils.readJSON(SITE_CONTENT_KEY, {}) || {};
+      }
+
+      // Load ALL existing hero banners (preserves existing order & count; falls back to the 5 homepage banners ONLY when none exist)
+      const incomingSlides = Array.isArray(state.content.heroSlides) ? state.content.heroSlides : [];
+      if (incomingSlides.length > 0) {
+        state.heroBanners = incomingSlides
+          .slice()
+          .sort(function(a, b) {
+            return (Number(a.displayOrder !== undefined ? a.displayOrder : 0)) - (Number(b.displayOrder !== undefined ? b.displayOrder : 0));
+          })
+          .map(function(s, idx) {
+            return {
+              id: s.id || ("hero_" + idx),
+              title: s.title || "",
+              caption: s.caption || s.subtitle || s.title || "",
+              image: s.image || s.image_url || "",
+              ctaText: s.ctaText || s.cta_text || "Shop the edit",
+              ctaLink: s.ctaLink || s.cta_link || "#shop",
+              displayOrder: idx
+            };
+          });
+      } else {
+        state.heroBanners = DEFAULT_HOMEPAGE_BANNERS.map(function(b) { return Object.assign({}, b); });
+      }
+      state.heroBannersModified = false;
+
+      state.heroImage = state.heroBanners[0] ? state.heroBanners[0].image : (state.content.heroImage || "");
+      state.videoUrl = state.content.videoUrl || "";
+
+      state.bestIds = dedupeIds(Array.isArray(state.content.bestCollectionProductIds) ? state.content.bestCollectionProductIds : []);
+      state.weekIds = dedupeIds(Array.isArray(state.content.weekKurtaProductIds) ? state.content.weekKurtaProductIds : []);
+
+      state.slides = Array.isArray(state.content.rotatingModels)
+        ? state.content.rotatingModels.map(function(m, idx) {
+            return {
+              id: m.id || ("mod_" + idx),
+              name: m.name || ("Slide " + (idx + 1)),
+              image: m.image || m.image_url || "",
+              displayOrder: m.displayOrder !== undefined ? m.displayOrder : idx
+            };
+          })
+        : [];
+      state.slidesModified = false;
+
+      // Enrich DB categories with saved homepage visibility, type & tags metadata
+      const savedMeta = Array.isArray(state.content.categoryItems) ? state.content.categoryItems : [];
+      const hasSavedList = savedMeta.length > 0;
+      if (catRes && catRes.success && Array.isArray(catRes.data)) {
+        state.categories = catRes.data.filter(function(cat) {
+          // If admin previously removed a category from homepage display, respect it without deleting DB record
+          if (!hasSavedList) return true;
+          const match = savedMeta.find(function(m) {
+            return (m.id && String(m.id) === String(cat.id)) || (m.slug && m.slug === cat.slug);
+          });
+          return match ? match.hidden !== true : true;
+        }).map(function(cat) {
+          const meta = savedMeta.find(function(m) {
+            return (m.id && String(m.id) === String(cat.id)) || (m.slug && m.slug === cat.slug);
+          }) || {};
+          return {
+            id: cat.id,
+            slug: cat.slug,
+            name: meta.name || cat.name,
+            type: meta.type !== undefined ? meta.type : "",
+            description: cat.description || "",
+            image_url: meta.image_url || cat.image_url || "",
+            tags: meta.tags !== undefined ? meta.tags : (cat.description || ""),
+            is_active: cat.is_active !== false
+          };
+        });
+      }
+      state.modifiedCatIds.clear();
+      state.deletedCatIds.clear();
+      state.categoriesModified = false;
+
+      if (prodRes && prodRes.success && Array.isArray(prodRes.data)) {
+        state.products = prodRes.data.map(function(p) {
+          return {
+            id: String(p.id),
+            name: p.name,
+            price: p.selling_price !== undefined ? Number(p.selling_price) : Number(p.price || 0),
+            primary_image_url: p.primary_image_url || p.image || "",
+            images: p.images || []
+          };
+        });
+      }
+
+      if (!contentRes || !contentRes.success) {
+        setStatusBanner("Could not reach the content API. Showing cached content until connection is restored.", true);
+      } else {
+        setStatusBanner("", false);
+      }
+    } catch (err) {
+      console.error("Failed loading website content:", err);
+      setStatusBanner("Error loading website content. Please refresh or retry.", true);
+    }
+
+    renderAll();
+  }
+
+  /* ---------- Upload Helpers (No Silent Base64 Fallbacks) ---------- */
+  async function uploadImageToBackend(file, folder) {
+    const err = validateFile(file, ALLOWED_IMAGE_EXTS, MAX_IMAGE_BYTES, "image");
+    if (err) {
+      showNotice(err, "error");
+      return null;
+    }
+    if (!window.AdminAPI || !window.AdminAPI.uploadImage) {
+      showNotice("Image upload API is unavailable.", "error");
+      return null;
+    }
+    const res = await window.AdminAPI.uploadImage(file, folder || "website-content");
+    if (!res || !res.success || !res.data || !res.data.url) {
+      showNotice((res && res.error) ? String(res.error) : "Image upload failed.", "error");
+      return null;
+    }
+    return res.data.url;
+  }
+
+  async function uploadVideoToBackend(file) {
+    const err = validateFile(file, ALLOWED_VIDEO_EXTS, MAX_VIDEO_BYTES, "video");
+    if (err) {
+      showNotice(err, "error");
+      return null;
+    }
+    if (!window.AdminAPI || !window.AdminAPI.uploadVideo) {
+      showNotice("Video upload API is unavailable.", "error");
+      return null;
+    }
+    const res = await window.AdminAPI.uploadVideo(file);
+    if (!res || !res.success || !res.data || !res.data.url) {
+      showNotice((res && res.error) ? String(res.error) : "Video upload failed.", "error");
+      return null;
+    }
+    return res.data.url;
+  }
+
+  /* ---------- Event Wiring ---------- */
+  function bindEvents() {
+    // 1. Homepage Hero Banner Management (5+ banners, Replace, Edit Tagline, Add, Reorder, Delete)
+    const heroAddBtn = document.getElementById("wcHeroAddBtn");
+    const heroListEl = document.getElementById("wcHeroBannersList");
+    const heroReplaceInput = document.getElementById("wcHeroReplaceInput");
+
+    if (heroAddBtn) {
+      heroAddBtn.addEventListener("click", function() {
+        state.heroBanners.push({
+          id: "hero_" + Date.now().toString(36),
+          title: "Likshora",
+          caption: "",
+          image: "",
+          ctaText: "Shop the edit",
+          ctaLink: "#shop",
+          displayOrder: state.heroBanners.length
+        });
+        state.heroBannersModified = true;
+        renderHero();
+        markDirty();
+        const inputs = heroListEl ? heroListEl.querySelectorAll(".wc-hero-tagline-input") : [];
+        if (inputs.length > 0) inputs[inputs.length - 1].focus();
+        showNotice("New hero banner added. Upload an image and enter a tagline.", "info");
+      });
+    }
+
+    if (heroListEl) {
+      heroListEl.addEventListener("input", function(e) {
+        const tagInput = e.target.closest(".wc-hero-tagline-input");
+        if (!tagInput) return;
+        const idx = parseInt(tagInput.dataset.idx, 10);
+        if (!isNaN(idx) && state.heroBanners[idx]) {
+          state.heroBanners[idx].caption = tagInput.value;
+          state.heroBannersModified = true;
+          markDirty();
+        }
+      });
+
+      heroListEl.addEventListener("click", function(e) {
+        const btn = e.target.closest("[data-hero-action]");
+        if (!btn) return;
+        const action = btn.dataset.heroAction;
+        const idx = parseInt(btn.dataset.idx, 10);
+        if (isNaN(idx) || !state.heroBanners[idx]) return;
+
+        if (action === "replace" && heroReplaceInput) {
+          state.replaceHeroIdx = idx;
+          heroReplaceInput.value = "";
+          heroReplaceInput.click();
+        } else if (action === "left" && idx > 0) {
+          const tmp = state.heroBanners[idx - 1];
+          state.heroBanners[idx - 1] = state.heroBanners[idx];
+          state.heroBanners[idx] = tmp;
+          state.heroBannersModified = true;
+          renderHero();
+          markDirty();
+        } else if (action === "right" && idx < state.heroBanners.length - 1) {
+          const tmp = state.heroBanners[idx + 1];
+          state.heroBanners[idx + 1] = state.heroBanners[idx];
+          state.heroBanners[idx] = tmp;
+          state.heroBannersModified = true;
+          renderHero();
+          markDirty();
+        } else if (action === "delete") {
+          if (!window.confirm(`Remove Hero Banner #${idx + 1} from the homepage?`)) return;
+          const removed = state.heroBanners.splice(idx, 1)[0];
+          if (removed && removed._previewBlob) { try { URL.revokeObjectURL(removed._previewBlob); } catch (err) {} }
+          state.heroBannersModified = true;
+          renderHero();
+          markDirty();
+          showNotice("Hero banner removed. Click Save Changes to publish.", "info");
+        }
+      });
+    }
+
+    if (heroReplaceInput) {
+      heroReplaceInput.addEventListener("change", async function() {
+        const idx = state.replaceHeroIdx;
+        state.replaceHeroIdx = null;
+        const file = heroReplaceInput.files && heroReplaceInput.files[0];
+        if (idx === null || !state.heroBanners[idx] || !file) return;
+
+        const vErr = validateFile(file, ALLOWED_IMAGE_EXTS, MAX_IMAGE_BYTES, "image");
+        if (vErr) { showNotice(vErr, "error"); return; }
+
+        const banner = state.heroBanners[idx];
+        if (banner._previewBlob) { try { URL.revokeObjectURL(banner._previewBlob); } catch (e) {} }
+        banner._previewBlob = URL.createObjectURL(file);
+        banner._uploading = true;
+        renderHero();
+
+        state.isUploading = true;
+        const url = await uploadImageToBackend(file, "banners");
+        state.isUploading = false;
+        banner._uploading = false;
+
+        if (url) {
+          banner.image = url;
+          state.heroBannersModified = true;
+          if (idx === 0) state.heroImage = url;
+          markDirty();
+          showNotice(`Banner #${idx + 1} image uploaded.`, "success");
+        } else {
+          if (banner._previewBlob) { try { URL.revokeObjectURL(banner._previewBlob); } catch (e) {} }
+          banner._previewBlob = null;
+        }
+        renderHero();
+      });
+    }
+
+    // 2. Categories Management (Add, Replace, Delete)
+    const catList = document.getElementById("wcCategoriesList");
+    const catFileInput = document.getElementById("wcCategoryFileInput");
+    const catAddToggleBtn = document.getElementById("wcCatAddToggleBtn");
+    const catCreatorCard = document.getElementById("wcCatCreatorCard");
+    const newCatUploadBtn = document.getElementById("wcNewCatUploadBtn");
+    const newCatFileInput = document.getElementById("wcNewCatFileInput");
+    const newCatSaveBtn = document.getElementById("wcNewCatSaveBtn");
+    const newCatCancelBtn = document.getElementById("wcNewCatCancelBtn");
+    const newCatPreviewImg = document.getElementById("wcNewCatPreviewImg");
+    const newCatPreviewEmpty = document.getElementById("wcNewCatPreviewEmpty");
+    const newCatUploadState = document.getElementById("wcNewCatUploadState");
+
+    function resetCategoryCreator() {
+      const nEl = document.getElementById("wcNewCatName");
+      const tEl = document.getElementById("wcNewCatType");
+      const gEl = document.getElementById("wcNewCatTags");
+      if (nEl) nEl.value = "";
+      if (tEl) tEl.value = "";
+      if (gEl) gEl.value = "";
+      if (state.newCatPreviewBlob) { try { URL.revokeObjectURL(state.newCatPreviewBlob); } catch (e) {} }
+      state.newCatPreviewBlob = null;
+      state.newCatImageUrl = "";
+      if (newCatPreviewImg) { newCatPreviewImg.removeAttribute("src"); newCatPreviewImg.classList.add("hidden"); }
+      if (newCatPreviewEmpty) newCatPreviewEmpty.classList.remove("hidden");
+      if (newCatUploadState) newCatUploadState.textContent = "";
+    }
+
+    if (catAddToggleBtn && catCreatorCard) {
+      catAddToggleBtn.addEventListener("click", function() {
+        catCreatorCard.classList.toggle("hidden");
+        if (!catCreatorCard.classList.contains("hidden")) {
+          const nEl = document.getElementById("wcNewCatName");
+          if (nEl) nEl.focus();
+        }
+      });
+    }
+
+    if (newCatCancelBtn && catCreatorCard) {
+      newCatCancelBtn.addEventListener("click", function() {
+        resetCategoryCreator();
+        catCreatorCard.classList.add("hidden");
+      });
+    }
+
+    if (newCatUploadBtn && newCatFileInput) {
+      newCatUploadBtn.addEventListener("click", function() {
+        newCatFileInput.value = "";
+        newCatFileInput.click();
+      });
+      newCatFileInput.addEventListener("change", async function() {
+        const file = newCatFileInput.files && newCatFileInput.files[0];
+        if (!file) return;
+        const vErr = validateFile(file, ALLOWED_IMAGE_EXTS, MAX_IMAGE_BYTES, "image");
+        if (vErr) { showNotice(vErr, "error"); return; }
+
+        if (state.newCatPreviewBlob) { try { URL.revokeObjectURL(state.newCatPreviewBlob); } catch (e) {} }
+        state.newCatPreviewBlob = URL.createObjectURL(file);
+        if (newCatPreviewImg) { newCatPreviewImg.src = state.newCatPreviewBlob; newCatPreviewImg.classList.remove("hidden"); }
+        if (newCatPreviewEmpty) newCatPreviewEmpty.classList.add("hidden");
+        if (newCatUploadState) newCatUploadState.textContent = "Uploading…";
+
+        state.isUploading = true;
+        const url = await uploadImageToBackend(file, "categories");
+        state.isUploading = false;
+
+        if (url) {
+          state.newCatImageUrl = url;
+          if (newCatUploadState) newCatUploadState.textContent = "Image ready";
+          showNotice("Category image uploaded.", "success");
+        } else {
+          state.newCatImageUrl = "";
+          if (newCatPreviewImg) { newCatPreviewImg.removeAttribute("src"); newCatPreviewImg.classList.add("hidden"); }
+          if (newCatPreviewEmpty) newCatPreviewEmpty.classList.remove("hidden");
+          if (newCatUploadState) newCatUploadState.textContent = "";
+        }
+      });
+    }
+
+    if (newCatSaveBtn) {
+      newCatSaveBtn.addEventListener("click", async function() {
+        if (state.isUploading) {
+          showNotice("Please wait for the category image upload to finish.", "warning");
+          return;
+        }
+        const name = (document.getElementById("wcNewCatName").value || "").trim();
+        const type = (document.getElementById("wcNewCatType").value || "").trim();
+        const tags = (document.getElementById("wcNewCatTags").value || "").trim();
+        if (!name) {
+          showNotice("Please enter a category name.", "error");
+          document.getElementById("wcNewCatName").focus();
+          return;
+        }
+        if (!state.newCatImageUrl) {
+          showNotice("Please upload a category image from your device.", "error");
+          return;
+        }
+
+        newCatSaveBtn.disabled = true;
+        newCatSaveBtn.textContent = "Adding…";
+        try {
+          let created = null;
+          if (window.AdminAPI && window.AdminAPI.createCategory) {
+            const res = await window.AdminAPI.createCategory({
+              name: name,
+              description: tags || type,
+              image_url: state.newCatImageUrl,
+              is_active: true
+            });
+            if (!res || !res.success || !res.data) {
+              throw new Error((res && res.error) ? String(res.error) : "Failed to create category.");
+            }
+            created = res.data;
+          } else {
+            throw new Error("Category API is unavailable.");
+          }
+
+          state.categories.push({
+            id: created.id,
+            slug: created.slug,
+            name: created.name,
+            type: type,
+            tags: tags,
+            description: created.description || tags || type,
+            image_url: created.image_url || state.newCatImageUrl,
+            is_active: true
+          });
+          state.categoriesModified = true;
+          renderCategories();
+          resetCategoryCreator();
+          if (catCreatorCard) catCreatorCard.classList.add("hidden");
+          markDirty("Category added — click Save Changes to publish to homepage.");
+          showNotice(`Category "${name}" created! Click Save Changes to publish.`, "success");
+        } catch (err) {
+          showNotice((err && err.message) ? err.message : "Could not add category.", "error");
+        } finally {
+          newCatSaveBtn.disabled = false;
+          newCatSaveBtn.textContent = "Add Category";
+        }
+      });
+    }
+
+    if (catList) {
+      catList.addEventListener("input", function(e) {
+        const nameEl = e.target.closest(".wc-cat-name-input");
+        const typeEl = e.target.closest(".wc-cat-type-input");
+        const tagsEl = e.target.closest(".wc-cat-tags-input");
+        if (nameEl) {
+          const idx = parseInt(nameEl.dataset.idx, 10);
+          if (state.categories[idx]) {
+            state.categories[idx].name = nameEl.value;
+            state.modifiedCatIds.add(String(state.categories[idx].id));
+            state.categoriesModified = true;
+            markDirty();
+          }
+        }
+        if (typeEl) {
+          const idx = parseInt(typeEl.dataset.idx, 10);
+          if (state.categories[idx]) {
+            state.categories[idx].type = typeEl.value;
+            state.modifiedCatIds.add(String(state.categories[idx].id));
+            state.categoriesModified = true;
+            markDirty();
+          }
+        }
+        if (tagsEl) {
+          const idx = parseInt(tagsEl.dataset.idx, 10);
+          if (state.categories[idx]) {
+            state.categories[idx].tags = tagsEl.value;
+            state.modifiedCatIds.add(String(state.categories[idx].id));
+            state.categoriesModified = true;
+            markDirty();
+          }
+        }
+      });
+
+      catList.addEventListener("click", function(e) {
+        const repBtn = e.target.closest("[data-cat-replace]");
+        if (repBtn && catFileInput) {
+          state.replaceCategoryIdx = parseInt(repBtn.dataset.catReplace, 10);
+          catFileInput.value = "";
+          catFileInput.click();
+          return;
+        }
+        const delBtn = e.target.closest("[data-cat-delete]");
+        if (delBtn) {
+          const idx = parseInt(delBtn.dataset.catDelete, 10);
+          const cat = state.categories[idx];
+          if (!cat) return;
+          if (!window.confirm(`Remove category "${cat.name}" from the homepage display? Existing products will NOT be deleted.`)) return;
+          state.deletedCatIds.add(String(cat.id));
+          state.categories.splice(idx, 1);
+          state.categoriesModified = true;
+          renderCategories();
+          markDirty();
+          showNotice(`Category "${cat.name}" removed from homepage. Click Save Changes to publish.`, "info");
+        }
+      });
+    }
+    if (catFileInput) {
+      catFileInput.addEventListener("change", async function() {
+        const idx = state.replaceCategoryIdx;
+        state.replaceCategoryIdx = null;
+        const file = catFileInput.files && catFileInput.files[0];
+        if (idx === null || !state.categories[idx] || !file) return;
+
+        const vErr = validateFile(file, ALLOWED_IMAGE_EXTS, MAX_IMAGE_BYTES, "image");
+        if (vErr) { showNotice(vErr, "error"); return; }
+
+        const cat = state.categories[idx];
+        if (cat._previewBlob) { try { URL.revokeObjectURL(cat._previewBlob); } catch (e) {} }
+        cat._previewBlob = URL.createObjectURL(file);
+        cat._uploading = true;
+        renderCategories();
+
+        state.isUploading = true;
+        const url = await uploadImageToBackend(file, "categories");
+        state.isUploading = false;
+        cat._uploading = false;
+
+        if (url) {
+          cat.image_url = url;
+          state.modifiedCatIds.add(String(cat.id));
+          state.categoriesModified = true;
+          markDirty();
+          showNotice(`${cat.name} image uploaded.`, "success");
+        } else {
+          if (cat._previewBlob) { try { URL.revokeObjectURL(cat._previewBlob); } catch (e) {} }
+          cat._previewBlob = null;
+        }
+        renderCategories();
+      });
+    }
+
+    // 3 & 6. Product Collection Pickers (Our Best Collection & This Week's Kurta)
+    function bindProductAdder(selectId, btnId, listKey, containerId, countId) {
+      const sel = document.getElementById(selectId);
+      const btn = document.getElementById(btnId);
+      if (btn && sel) {
+        btn.addEventListener("click", function() {
+          const pickedId = String(sel.value || "").trim();
+          if (!pickedId) {
+            showNotice("Select a product first.", "warning");
+            return;
+          }
+          const arr = listKey === "best" ? state.bestIds : state.weekIds;
+          if (arr.indexOf(pickedId) !== -1) {
+            showNotice("That product is already added.", "warning");
+            return;
+          }
+          arr.push(pickedId);
+          sel.value = "";
+          markDirty();
+          renderSelectedProducts(containerId, countId, arr, listKey);
+        });
+      }
+    }
+    bindProductAdder("wcBestColSelect", "wcBestColAddBtn", "best", "wcBestColList", "wcBestColCount");
+    bindProductAdder("wcWeekKurtaSelect", "wcWeekKurtaAddBtn", "week", "wcWeekKurtaList", "wcWeekKurtaCount");
+
+    function bindProductListActions(containerId, countId, listKey) {
+      const wrap = document.getElementById(containerId);
+      if (!wrap) return;
+
+      wrap.addEventListener("click", function(e) {
+        const remBtn = e.target.closest("[data-remove-prod]");
+        if (!remBtn) return;
+        const idx = parseInt(remBtn.dataset.idx, 10);
+        const arr = listKey === "best" ? state.bestIds : state.weekIds;
+        if (!isNaN(idx) && arr[idx] !== undefined) {
+          arr.splice(idx, 1);
+          markDirty();
+          renderSelectedProducts(containerId, countId, arr, listKey);
+        }
+      });
+
+      wrap.addEventListener("change", function(e) {
+        const repSel = e.target.closest(".wc-replace-prod-select");
+        if (!repSel) return;
+        const idx = parseInt(repSel.dataset.idx, 10);
+        const nextId = String(repSel.value || "").trim();
+        const arr = listKey === "best" ? state.bestIds : state.weekIds;
+        if (!isNaN(idx) && nextId) {
+          if (arr.some(function(id, i) { return i !== idx && id === nextId; })) {
+            showNotice("Duplicate product prevented.", "warning");
+          } else {
+            arr[idx] = nextId;
+            markDirty();
+          }
+          renderSelectedProducts(containerId, countId, arr, listKey);
+        }
+      });
+    }
+    bindProductListActions("wcBestColList", "wcBestColCount", "best");
+    bindProductListActions("wcWeekKurtaList", "wcWeekKurtaCount", "week");
+
+    // 4. Video Content
+    const vidBtn = document.getElementById("wcVideoReplaceBtn");
+    const vidInput = document.getElementById("wcVideoFileInput");
+    const vidState = document.getElementById("wcVideoUploadState");
+    if (vidBtn && vidInput) {
+      vidBtn.addEventListener("click", function() {
+        vidInput.value = "";
+        vidInput.click();
+      });
+      vidInput.addEventListener("change", async function() {
+        const file = vidInput.files && vidInput.files[0];
+        if (!file) return;
+        const vErr = validateFile(file, ALLOWED_VIDEO_EXTS, MAX_VIDEO_BYTES, "video");
+        if (vErr) { showNotice(vErr, "error"); return; }
+
+        if (state.videoPreviewBlob) { try { URL.revokeObjectURL(state.videoPreviewBlob); } catch (e) {} }
+        state.videoPreviewBlob = URL.createObjectURL(file);
+        renderVideo();
+
+        if (vidState) vidState.textContent = "Uploading…";
+        state.isUploading = true;
+        const url = await uploadVideoToBackend(file);
+        state.isUploading = false;
+
+        if (url) {
+          state.videoUrl = url;
+          if (vidState) vidState.textContent = "Uploaded — Save Changes";
+          markDirty();
+          showNotice("Video uploaded. Preview ready — click Save Changes to publish.", "success");
+        } else {
+          if (state.videoPreviewBlob) { try { URL.revokeObjectURL(state.videoPreviewBlob); } catch (e) {} }
+          state.videoPreviewBlob = null;
+          if (vidState) vidState.textContent = "";
+          renderVideo();
+        }
+      });
+    }
+
+    // 5. Nonstop Sliding Images
+    const slidesAddBtn = document.getElementById("wcSlidesAddBtn");
+    const slidesAddInput = document.getElementById("wcSlidesAddInput");
+    const slidesReplaceInput = document.getElementById("wcSlidesReplaceInput");
+    const slidesList = document.getElementById("wcSlidesList");
+
+    if (slidesAddBtn && slidesAddInput) {
+      slidesAddBtn.addEventListener("click", function() {
+        slidesAddInput.value = "";
+        slidesAddInput.click();
+      });
+      slidesAddInput.addEventListener("change", async function() {
+        const files = Array.from(slidesAddInput.files || []);
+        if (!files.length) return;
+        state.isUploading = true;
+        let added = 0;
+        for (const file of files) {
+          const url = await uploadImageToBackend(file, "website-content");
+          if (url) {
+            state.slides.push({
+              id: "mod_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 5),
+              name: file.name.replace(/\.[^.]+$/, "") || "Sliding Image",
+              image: url,
+              displayOrder: state.slides.length
+            });
+            state.slidesModified = true;
+            added++;
+          }
+        }
+        state.isUploading = false;
+        if (added > 0) {
+          renderSlides();
+          markDirty();
+          showNotice(`Added ${added} sliding image${added === 1 ? "" : "s"}.`, "success");
+        }
+      });
+    }
+
+    if (slidesList) {
+      slidesList.addEventListener("click", function(e) {
+        const btn = e.target.closest("[data-slide-action]");
+        if (!btn) return;
+        const action = btn.dataset.slideAction;
+        const idx = parseInt(btn.dataset.idx, 10);
+        if (isNaN(idx) || !state.slides[idx]) return;
+
+        if (action === "left" && idx > 0) {
+          const tmp = state.slides[idx - 1];
+          state.slides[idx - 1] = state.slides[idx];
+          state.slides[idx] = tmp;
+          state.slidesModified = true;
+          renderSlides();
+          markDirty();
+        } else if (action === "right" && idx < state.slides.length - 1) {
+          const tmp = state.slides[idx + 1];
+          state.slides[idx + 1] = state.slides[idx];
+          state.slides[idx] = tmp;
+          state.slidesModified = true;
+          renderSlides();
+          markDirty();
+        } else if (action === "replace" && slidesReplaceInput) {
+          state.replaceSlideIdx = idx;
+          slidesReplaceInput.value = "";
+          slidesReplaceInput.click();
+        } else if (action === "remove") {
+          state.slides.splice(idx, 1);
+          state.slidesModified = true;
+          renderSlides();
+          markDirty();
+        }
+      });
+    }
+
+    if (slidesReplaceInput) {
+      slidesReplaceInput.addEventListener("change", async function() {
+        const idx = state.replaceSlideIdx;
+        state.replaceSlideIdx = null;
+        const file = slidesReplaceInput.files && slidesReplaceInput.files[0];
+        if (idx === null || !state.slides[idx] || !file) return;
+
+        state.isUploading = true;
+        const url = await uploadImageToBackend(file, "website-content");
+        state.isUploading = false;
+        if (url) {
+          state.slides[idx].image = url;
+          state.slidesModified = true;
+          renderSlides();
+          markDirty();
+          showNotice("Sliding image replaced.", "success");
+        }
+      });
+    }
+
+    // 7. Announcement live preview
+    const annText = document.getElementById("wcAnnounceText");
+    const annToggle = document.getElementById("wcAnnounceActive");
+    if (annText) {
+      annText.addEventListener("input", function() {
+        state.content.announcementText = annText.value;
+        const previewText = document.getElementById("wcAnnouncePreviewText");
+        if (previewText) previewText.textContent = annText.value.trim() || "(Empty announcement message)";
+        markDirty();
+      });
+    }
+    if (annToggle) {
+      annToggle.addEventListener("change", function() {
+        state.content.announcementActive = annToggle.checked;
+        const label = document.getElementById("wcAnnounceStateLabel");
+        const preview = document.getElementById("wcAnnouncePreview");
+        if (label) label.textContent = annToggle.checked ? "Show" : "Hide";
+        if (preview) preview.classList.toggle("is-hidden", !annToggle.checked);
+        markDirty();
+      });
+    }
+
+    // 8. Contact inputs dirty hint
+    ["wcContactPhone", "wcContactEmail", "wcStudioAddress", "wcContactHours", "wcSocialInstagram", "wcSocialFacebook", "wcSocialWhatsapp"].forEach(function(id) {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("input", function() { markDirty(); });
+    });
+
+    // 9. Save Changes handler
+    const form = document.getElementById("websiteContentForm");
+    if (form) {
+      form.addEventListener("submit", handleSave);
+    }
+  }
+
+  async function handleSave(e) {
+    e.preventDefault();
+    if (state.isSaving) return;
+    if (state.isUploading) {
+      showNotice("Please wait for current uploads to finish before saving.", "warning");
+      return;
+    }
+
+    const saveBtn = document.getElementById("saveWebsiteContentBtn");
+    state.isSaving = true;
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Saving…";
+    }
+
+    try {
+      // Validate no hero banner was added without an uploaded image
+      if (state.heroBannersModified) {
+        const missingBannerIdx = state.heroBanners.findIndex(function(b) { return !b.image || !String(b.image).trim(); });
+        if (missingBannerIdx !== -1) {
+          throw new Error(`Please upload an image for Hero Banner #${missingBannerIdx + 1} or delete it before saving.`);
+        }
+      }
+
+      const visibleItems = state.categories.map(function(c) {
+        return {
+          id: c.id,
+          slug: c.slug,
+          name: (c.name || "").trim(),
+          type: (c.type || "").trim(),
+          tags: (c.tags || "").trim(),
+          image_url: c.image_url || ""
+        };
+      });
+      // Remember categories hidden from homepage display without deleting DB records or products
+      const hiddenMeta = (Array.isArray(state.content.categoryItems) ? state.content.categoryItems : [])
+        .filter(function(m) {
+          return m && m.hidden === true && !visibleItems.some(function(v) { return String(v.id) === String(m.id); });
+        });
+      state.deletedCatIds.forEach(function(delId) {
+        if (!hiddenMeta.some(function(h) { return String(h.id) === String(delId); }) && !visibleItems.some(function(v) { return String(v.id) === String(delId); })) {
+          hiddenMeta.push({ id: delId, hidden: true });
+        }
+      });
+
+      // Build partial-safe payload so unchanged server content is preserved
+      const payload = {
+        categoryItems: visibleItems.concat(hiddenMeta),
+        bestCollectionProductIds: dedupeIds(state.bestIds),
+        videoUrl: state.videoUrl,
+        weekKurtaProductIds: dedupeIds(state.weekIds),
+        announcementText: (document.getElementById("wcAnnounceText").value || "").trim(),
+        announcementActive: document.getElementById("wcAnnounceActive").checked,
+        contactPhone: (document.getElementById("wcContactPhone").value || "").trim(),
+        contactEmail: (document.getElementById("wcContactEmail").value || "").trim(),
+        studioAddress: (document.getElementById("wcStudioAddress").value || "").trim(),
+        contactHours: (document.getElementById("wcContactHours").value || "").trim(),
+        socialInstagram: (document.getElementById("wcSocialInstagram").value || "").trim(),
+        socialFacebook: (document.getElementById("wcSocialFacebook").value || "").trim(),
+        socialWhatsapp: (document.getElementById("wcSocialWhatsapp").value || "").trim()
+      };
+
+      // Only send heroSlides if admin actually modified banners (never overwrite existing DB banners unnecessarily)
+      if (state.heroBannersModified) {
+        payload.heroSlides = state.heroBanners.map(function(b, idx) {
+          return {
+            title: b.title || "Likshora",
+            caption: (b.caption || "").trim(),
+            image: b.image,
+            ctaText: b.ctaText || "Shop the edit",
+            ctaLink: b.ctaLink || "#shop",
+            displayOrder: idx
+          };
+        });
+        if (state.heroBanners[0]) {
+          payload.heroImage = state.heroBanners[0].image;
+          payload.heroTagline = (state.heroBanners[0].caption || "").trim();
+        }
+      }
+
+      if (state.slidesModified) {
+        payload.rotatingModels = state.slides.map(function(s, idx) {
+          return {
+            name: s.name || ("Slide " + (idx + 1)),
+            image: s.image || s.image_url || "",
+            displayOrder: idx
+          };
+        });
+      }
+
+      if (!window.AdminAPI || !window.AdminAPI.updateSiteContent) {
+        throw new Error("Admin content API is unavailable.");
+      }
+
+      const contentRes = await window.AdminAPI.updateSiteContent(payload);
+      if (!contentRes || !contentRes.success) {
+        throw new Error((contentRes && contentRes.error) ? String(contentRes.error) : "Failed to save website content.");
+      }
+
+      // Also update existing DB category description when tags changed? Keep record untouched on delete
+      if (state.modifiedCatIds.size > 0 && window.AdminAPI.updateCategory) {
+        const failedCats = [];
+        for (const cat of state.categories) {
+          if (!state.modifiedCatIds.has(String(cat.id))) continue;
+          const res = await window.AdminAPI.updateCategory(cat.id, {
+            name: (cat.name || "").trim() || cat.slug,
+            description: (cat.tags || "").trim() || (cat.type || "").trim(),
+            image_url: cat.image_url || ""
+          });
+          if (!res || !res.success) {
+            failedCats.push(cat.name || cat.id);
+          }
+        }
+        if (failedCats.length > 0) {
+          throw new Error(`Content saved, but failed updating categories: ${failedCats.join(", ")}`);
+        }
+      }
+
+      // Update local cache so live storefront reflects immediately on same browser too
+      const merged = Object.assign({}, state.content, payload);
+      if (window.StorageUtils) {
+        window.StorageUtils.writeJSON(SITE_CONTENT_KEY, merged);
+      }
+      state.content = merged;
+      state.modifiedCatIds.clear();
+      state.deletedCatIds.clear();
+      state.categoriesModified = false;
+      state.heroBannersModified = false;
+      state.slidesModified = false;
+
+      const heroState = document.getElementById("wcHeroUploadState");
+      const vidState = document.getElementById("wcVideoUploadState");
+      if (heroState) heroState.textContent = "";
+      if (vidState) vidState.textContent = "";
+
+      const hint = document.getElementById("wcDirtyHint");
+      if (hint) hint.textContent = "All changes saved and published to storefront.";
+
+      showNotice("Website content saved successfully!", "success");
+    } catch (err) {
+      console.error("Save website content error:", err);
+      showNotice((err && err.message) ? err.message : "Failed to save website content.", "error");
+    } finally {
+      state.isSaving = false;
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "Save Changes";
+      }
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", function() {
-    loadContentFromAPI();
-    populateFormFields();
-    initSlidersAndModelsEvents();
-    initContentSaveForm();
+    initSidebarToggle();
+    bindEvents();
+    loadAllData();
   });
 })();

@@ -121,16 +121,18 @@
   }
 
   function handleQuantityChange(id, size, delta) {
+    const strId = String(id);
+    const normSize = size || 'M';
     cart = window.StorageUtils ? window.StorageUtils.readJSON(CART_KEY, []) : cart;
-    const item = cart.find(function(i) { return i.id === id && (i.size || 'M') === size; });
+    if (!Array.isArray(cart)) cart = [];
+    const item = cart.find(function(i) { return String(i.id) === strId && (i.size || 'M') === normSize; });
     if (!item) return;
 
-    item.qty += delta;
+    item.qty = (Number(item.qty) || 1) + Number(delta);
     if (item.qty <= 0) {
-      cart = cart.filter(function(i) { return !(i.id === id && (i.size || 'M') === size); });
+      cart = cart.filter(function(i) { return !(String(i.id) === strId && (i.size || 'M') === normSize); });
     }
     saveCart();
-    if (typeof window.renderCart === "function") window.renderCart();
     renderCartPage();
     window.dispatchEvent(new Event("cartUpdated"));
   }
@@ -163,22 +165,24 @@
 
     renderCartPage();
 
-    // Table click delegation for qty & remove buttons
+    // Table click delegation for qty & remove buttons (single-bound guard)
     const tableBody = document.getElementById("cartTableBody");
-    if (tableBody) {
+    if (tableBody && !tableBody.dataset.bound) {
+      tableBody.dataset.bound = "true";
       tableBody.addEventListener("click", function(e) {
-        const tr = e.target.closest("tr");
-        if (!tr) return;
-        const id = tr.dataset.id;
-        const size = tr.dataset.size;
-
         const btn = e.target.closest("[data-action]");
         if (!btn) return;
+        const tr = btn.closest("tr");
+        if (!tr) return;
+        e.preventDefault();
+        e.stopPropagation();
 
+        const id = tr.dataset.id;
+        const size = tr.dataset.size || 'M';
         const action = btn.dataset.action;
         if (action === "up") handleQuantityChange(id, size, 1);
-        if (action === "down") handleQuantityChange(id, size, -1);
-        if (action === "remove") handleRemoveItem(id, size);
+        else if (action === "down") handleQuantityChange(id, size, -1);
+        else if (action === "remove") handleRemoveItem(id, size);
       });
     }
 

@@ -1,5 +1,23 @@
 # ─── Environment & Secrets ───
+.env
+.env.*
+*.env
+!.env.example
+!backend/.env.example
+!cloudflare-worker/.env.example
 backend/.env
+
+# ─── Logs & Debug Dumps ───
+*.log
+*.out
+shiprocket_err.txt
+failed*.txt
+test_out.txt
+pytest_results*.txt
+prod.json
+prod.txt
+live_products.json
+k_products.json
 
 # ─── Python ───
 __pycache__/

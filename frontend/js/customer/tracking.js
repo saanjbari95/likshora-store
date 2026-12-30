@@ -137,8 +137,16 @@
 
       // Success feedback without sending to backend
       contactForm.reset();
-      if (window.Toast) window.Toast.show("Thank you! Your message has been sent. We'll reply within 24 hours.");
+      if (contactDraftCtrl) contactDraftCtrl.clear();
+      if (window.Toast) window.Toast.show("Thank you! Your message has been sent. We'll reply within 24 hours.", "success");
     });
+
+    var contactDraftCtrl = null;
+    setTimeout(function() {
+      if (window.Autosave) {
+        contactDraftCtrl = window.Autosave.attach(contactForm, { key: "lk_draft_contact_form" });
+      }
+    }, 100);
   }
 
   document.addEventListener("DOMContentLoaded", function() {
@@ -163,16 +171,30 @@
 
     initContactForm();
 
-    // Modals
-    document.getElementById("navAboutBtn").addEventListener("click", function() { window.Modal.open("aboutOverlay"); });
-    const navAboutBtnFooter = document.getElementById("navAboutBtnFooter");
-    if (navAboutBtnFooter) navAboutBtnFooter.addEventListener("click", function() { window.Modal.open("aboutOverlay"); });
-    document.getElementById("aboutClose").addEventListener("click", function() { window.Modal.close("aboutOverlay"); });
-
-    document.getElementById("accountToggle").addEventListener("click", function() { window.Modal.open("accountOverlay"); });
-    document.getElementById("accountClose").addEventListener("click", function() { window.Modal.close("accountOverlay"); });
-    document.getElementById("cartToggle").addEventListener("click", function() { window.Modal.open("cartDrawer"); document.getElementById("drawerOverlay").classList.add("open"); });
-    document.getElementById("cartClose").addEventListener("click", function() { window.Modal.close("cartDrawer"); document.getElementById("drawerOverlay").classList.remove("open"); });
-    document.getElementById("drawerOverlay").addEventListener("click", function() { window.Modal.close("cartDrawer"); document.getElementById("drawerOverlay").classList.remove("open"); });
+    // Modals (null-safe bindings)
+    const bindClick = function(id, fn) {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("click", fn);
+    };
+    bindClick("navAboutBtn", function() { if (window.Modal) window.Modal.open("aboutOverlay"); });
+    bindClick("navAboutBtnFooter", function() { if (window.Modal) window.Modal.open("aboutOverlay"); });
+    bindClick("aboutClose", function() { if (window.Modal) window.Modal.close("aboutOverlay"); });
+    bindClick("accountToggle", function() { if (window.Modal) window.Modal.open("accountOverlay"); });
+    bindClick("accountClose", function() { if (window.Modal) window.Modal.close("accountOverlay"); });
+    bindClick("cartToggle", function() {
+      if (window.Modal) window.Modal.open("cartDrawer");
+      const ov = document.getElementById("drawerOverlay");
+      if (ov) ov.classList.add("open");
+    });
+    bindClick("cartClose", function() {
+      if (window.Modal) window.Modal.close("cartDrawer");
+      const ov = document.getElementById("drawerOverlay");
+      if (ov) ov.classList.remove("open");
+    });
+    bindClick("drawerOverlay", function() {
+      if (window.Modal) window.Modal.close("cartDrawer");
+      const ov = document.getElementById("drawerOverlay");
+      if (ov) ov.classList.remove("open");
+    });
   });
 })();

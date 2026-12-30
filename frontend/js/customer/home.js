@@ -4,12 +4,27 @@
    ========================================================= */
 
 (function() {
+  // Recovery-link safety net: if an older email link lands on the homepage with
+  // Supabase password recovery parameters, forward straight to reset-password.html
+  (function redirectRecoveryLinkIfNeeded() {
+    const hash = window.location.hash || "";
+    const search = window.location.search || "";
+    const hParams = new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : hash);
+    const qParams = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+    const type = (hParams.get("type") || qParams.get("type") || "").toLowerCase();
+    const hasRecoveryToken = Boolean(hParams.get("access_token") || qParams.get("token_hash") || hParams.get("error_code") === "otp_expired");
+    if (type === "recovery" && hasRecoveryToken) {
+      window.location.replace("pages/auth/reset-password.html" + search + hash);
+    }
+  })();
+
   const initialCache = window.StorageUtils ? window.StorageUtils.readJSON(window.RV_CONFIG ? window.RV_CONFIG.STORAGE_KEYS.PRODUCTS : "rv_products", []) : [];
   let liveProducts = (Array.isArray(initialCache) && initialCache.length > 0) ? initialCache : ((window.RV_CONFIG && window.RV_CONFIG.DEFAULT_PRODUCTS) ? window.RV_CONFIG.DEFAULT_PRODUCTS : []);
   let cart = window.StorageUtils ? window.StorageUtils.readJSON("rv_cart", []) : [];
   let checkoutContext = null;
   let currentUser = window.StorageUtils ? window.StorageUtils.readJSON(window.RV_CONFIG ? window.RV_CONFIG.STORAGE_KEYS.USER : "rv_current_user", null) : null;
   let activeCategory = "all";
+  let liveSiteContent = null;
   const cardQuantities = {};
 
   function getWishlist() {
@@ -52,13 +67,10 @@
   let productsPromise = null;
 
   function isValidCatalog(list) {
-    if (!Array.isArray(list) || list.length !== 5) return false;
-    const allowed = ["Cream/White Paisley Tie-Up Kurti", "Brown Floral Printed Sleeveless Kurti", "Riva Sleeveless Kurti", "Meher Bell Sleeve Kurti", "Maroon Paisley Printed Kurti"];
-    return list.every(function(p) { return p && allowed.indexOf(p.name) !== -1; });
+    return Array.isArray(list) && list.length > 0 && list.every(function(p) { return p && p.id && p.name && (p.price !== undefined || p.selling_price !== undefined); });
   }
 
-  async function fetchProductsFromAPI() {
-    if (isValidCatalog(liveProducts)) return liveProducts;
+  async function fetchProductsFromAPI(forceFresh) {
     if (productsPromise) return await productsPromise;
 
     productsPromise = (async function() {
@@ -67,7 +79,7 @@
           const res = await window.ProductAPI.getProducts({ per_page: 100 });
           if (res.success && res.data) {
             const list = Array.isArray(res.data.products) ? res.data.products : (Array.isArray(res.data) ? res.data : []);
-            if (isValidCatalog(list)) {
+            if (Array.isArray(list)) {
               liveProducts = list;
               if (window.StorageUtils) {
                 window.StorageUtils.writeJSON(window.RV_CONFIG.STORAGE_KEYS.PRODUCTS, liveProducts);
@@ -79,6 +91,7 @@
           console.warn("[home.js] Could not fetch products from API:", e);
         }
       }
+      if (!forceFresh && isValidCatalog(liveProducts)) return liveProducts;
       const fallbackProducts = window.StorageUtils ? window.StorageUtils.readJSON(window.RV_CONFIG.STORAGE_KEYS.PRODUCTS, []) : [];
       liveProducts = isValidCatalog(fallbackProducts) ? fallbackProducts : (window.RV_CONFIG ? window.RV_CONFIG.DEFAULT_PRODUCTS : []);
       if (window.StorageUtils && isValidCatalog(liveProducts)) {
@@ -149,7 +162,14 @@
     }
 
     const categoryMatches = liveProducts.filter(function(p) { return p.category === activeCategory || (p.category_rel && p.category_rel.slug === activeCategory); });
-    const filtered = activeCategory === "all" ? liveProducts : (categoryMatches.length > 0 ? categoryMatches : liveProducts);
+    let filtered = activeCategory === "all" ? liveProducts : (categoryMatches.length > 0 ? categoryMatches : liveProducts);
+
+    if (activeCategory === "all" && liveSiteContent && Array.isArray(liveSiteContent.weekKurtaProductIds) && liveSiteContent.weekKurtaProductIds.length > 0) {
+      const curated = liveSiteContent.weekKurtaProductIds
+        .map(function(id) { return liveProducts.find(function(p) { return String(p.id) === String(id); }); })
+        .filter(Boolean);
+      if (curated.length > 0) filtered = curated;
+    }
 
     if (filtered.length === 0) {
       grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 3em 1em; color: var(--text-soft); font-family: var(--font-body);"><p style="font-size: 1.1rem;">No products available in this category.</p></div>';
@@ -167,11 +187,19 @@
       await fetchProductsFromAPI();
     }
 
-    const bestItems = liveProducts.filter(function(p) {
-      return p.is_best_collection || p.featured || p.is_featured;
-    });
+    let displayList = [];
+    if (liveSiteContent && Array.isArray(liveSiteContent.bestCollectionProductIds) && liveSiteContent.bestCollectionProductIds.length > 0) {
+      displayList = liveSiteContent.bestCollectionProductIds
+        .map(function(id) { return liveProducts.find(function(p) { return String(p.id) === String(id); }); })
+        .filter(Boolean);
+    }
 
-    const displayList = bestItems.length > 0 ? bestItems : liveProducts;
+    if (displayList.length === 0) {
+      const bestItems = liveProducts.filter(function(p) {
+        return p.is_best_collection || p.featured || p.is_featured;
+      });
+      displayList = bestItems.length > 0 ? bestItems : liveProducts;
+    }
 
     if (displayList.length === 0) {
       grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 3em 1em; color: var(--text-soft); font-family: var(--font-body);"><p style="font-size: 1.1rem;">No products in collection.</p></div>';
@@ -440,6 +468,7 @@
     }
 
     if (!siteContent) return;
+    liveSiteContent = siteContent;
 
     // 1. Announcement Bar
     const announceEl = document.querySelector(".announce-bar p");
@@ -449,6 +478,98 @@
     }
     if (announceWrap) {
       announceWrap.style.display = siteContent.announcementActive === false ? "none" : "";
+    }
+
+    // 2. Homepage Hero Banner (supports all 5+ banners with images, order & taglines)
+    if (Array.isArray(siteContent.heroSlides) && siteContent.heroSlides.length > 0) {
+      const sortedSlides = siteContent.heroSlides.slice().sort(function(a, b) {
+        return Number(a.displayOrder !== undefined ? a.displayOrder : 0) - Number(b.displayOrder !== undefined ? b.displayOrder : 0);
+      }).filter(function(s) { return s && (s.image || s.image_url); });
+
+      if (sortedSlides.length > 0) {
+        const heroWrap = document.getElementById("heroSlides");
+        if (heroWrap) {
+          heroWrap.innerHTML = sortedSlides.map(function(s, i) {
+            const rawImg = s.image || s.image_url;
+            const safeImg = window.Formatters ? window.Formatters.escapeHTML(rawImg) : rawImg;
+            const safeAlt = window.Formatters ? window.Formatters.escapeHTML(s.caption || s.title || ("Hero Banner " + (i + 1))) : (s.caption || s.title || "");
+            return `<div class="hero-slide${i === 0 ? " active" : ""}"><img src="${safeImg}" alt="${safeAlt}" loading="${i === 0 ? "eager" : "lazy"}" decoding="async"></div>`;
+          }).join("");
+        }
+        DEFAULT_HERO_SLIDES.length = 0;
+        sortedSlides.forEach(function(s, i) {
+          DEFAULT_HERO_SLIDES.push({
+            title: s.title || ("Likshora"),
+            description: s.caption || s.subtitle || "",
+            image: s.image || s.image_url
+          });
+        });
+        initHeroSlider();
+      }
+    } else {
+      if (siteContent.heroImage) {
+        const firstHeroImg = document.querySelector("#heroSlides .hero-slide img");
+        if (firstHeroImg) firstHeroImg.src = siteContent.heroImage;
+      }
+      if (siteContent.heroTagline) {
+        DEFAULT_HERO_SLIDES[0].description = siteContent.heroTagline;
+        const heroSub = document.querySelector(".hero-content .hero-sub");
+        const firstDot = document.querySelector("#heroDots .hero-dot.active");
+        if (heroSub && (!firstDot || firstDot === document.querySelector("#heroDots .hero-dot"))) {
+          heroSub.textContent = siteContent.heroTagline;
+        }
+      }
+    }
+
+    // 3. Categories Management cards
+    if (Array.isArray(siteContent.categoryItems) && siteContent.categoryItems.length > 0) {
+      const visibleCats = siteContent.categoryItems.filter(function(c) { return c && c.hidden !== true; });
+      const catGrid = document.getElementById("categoryGrid");
+      if (catGrid) {
+        catGrid.innerHTML = visibleCats.map(function(c) {
+          const slug = c.slug || "neer";
+          const img = c.image_url || "";
+          const title = c.name || slug.toUpperCase();
+          const subtitle = c.tags || c.type || "";
+          return `
+            <a href="pages/customer/products.html?category=${encodeURIComponent(slug)}" class="category-card" data-category="${window.Formatters ? window.Formatters.escapeHTML(slug) : slug}">
+              ${img ? `<img src="${window.Formatters ? window.Formatters.escapeHTML(img) : img}" alt="${window.Formatters ? window.Formatters.escapeHTML(title) : title}" loading="lazy" decoding="async">` : ""}
+              <div class="category-overlay">
+                <h3 class="category-title">${window.Formatters ? window.Formatters.escapeHTML(title) : title}</h3>
+                ${subtitle ? `<p class="category-count">${window.Formatters ? window.Formatters.escapeHTML(subtitle) : subtitle}</p>` : ""}
+              </div>
+            </a>
+          `;
+        }).join("");
+      }
+    }
+
+    // 4. Video Content
+    if (siteContent.videoUrl) {
+      const videoEl = document.querySelector("#photoshootVideo video");
+      if (videoEl) {
+        const currentSrc = videoEl.querySelector("source") ? videoEl.querySelector("source").getAttribute("src") : videoEl.getAttribute("src");
+        if (currentSrc !== siteContent.videoUrl) {
+          videoEl.innerHTML = `<source src="${window.Formatters ? window.Formatters.escapeHTML(siteContent.videoUrl) : siteContent.videoUrl}" type="video/mp4">`;
+          if (typeof videoEl.load === "function") videoEl.load();
+        }
+      }
+    }
+
+    // 5. Nonstop Sliding Images (Marquee)
+    if (Array.isArray(siteContent.rotatingModels) && siteContent.rotatingModels.length > 0) {
+      const track = document.querySelector("#infiniteImageLoop .marquee-track");
+      if (track) {
+        const imgs = siteContent.rotatingModels.filter(function(m) { return m && (m.image || m.image_url); });
+        if (imgs.length > 0) {
+          const doubled = imgs.concat(imgs);
+          track.innerHTML = doubled.map(function(m, i) {
+            const src = m.image || m.image_url;
+            const alt = m.name || ("Likshora Collection " + (i + 1));
+            return `<div class="marquee-slot"><img src="${window.Formatters ? window.Formatters.escapeHTML(src) : src}" alt="${window.Formatters ? window.Formatters.escapeHTML(alt) : alt}" loading="lazy" decoding="async"></div>`;
+          }).join("");
+        }
+      }
     }
 
     // 6. Section Titles (Categories, Best Collection, New Arrivals)
@@ -466,6 +587,19 @@
     const newTitleEl = document.getElementById("newArrivalsTitle");
     if (newEyebrowEl && siteContent.newArrivalsEyebrow) newEyebrowEl.textContent = siteContent.newArrivalsEyebrow;
     if (newTitleEl && siteContent.newArrivalsTitle) newTitleEl.textContent = siteContent.newArrivalsTitle;
+
+    // 7. Re-render curated product sections using latest siteContent IDs
+    renderBestCollection();
+    renderProducts();
+
+    // 8. Footer Social Links, Bio & Copyright
+    const followLinks = document.querySelectorAll(".site-footer .footer-col a");
+    followLinks.forEach(function(a) {
+      const txt = (a.textContent || "").trim().toLowerCase();
+      if (txt === "instagram" && siteContent.socialInstagram) a.setAttribute("href", siteContent.socialInstagram);
+      if (txt === "facebook" && siteContent.socialFacebook) a.setAttribute("href", siteContent.socialFacebook);
+      if (txt === "whatsapp" && siteContent.socialWhatsapp) a.setAttribute("href", siteContent.socialWhatsapp);
+    });
 
     // 8. Footer Bio & Copyright
     const footerBio = document.querySelector(".footer-brand p");
@@ -576,12 +710,11 @@
     setupGridClickListener("productGrid");
     setupGridClickListener("bestCollectionGrid");
 
-    document.addEventListener("click", function(e) {
-      const wishBtn = e.target.closest("[data-wishlist]");
-      if (wishBtn) {
-        e.stopPropagation();
-        toggleWishlist(wishBtn.dataset.wishlist);
-      }
+    // Re-render prices when locale changes (keeps INR values unchanged)
+    window.addEventListener("localeChanged", function() {
+      renderProducts();
+      renderBestCollection();
+      renderCart();
     });
 
     // Cart Drawer & Checkout triggers
@@ -595,49 +728,8 @@
       });
     }
 
-    const drawerItems = document.getElementById("drawerItems");
-    if (drawerItems) {
-      drawerItems.addEventListener("click", function(e) {
-        const up = e.target.closest("[data-qty-up]");
-        const down = e.target.closest("[data-qty-down]");
-        const remove = e.target.closest("[data-remove]");
-
-        let localCart = window.StorageUtils ? window.StorageUtils.readJSON("rv_cart", []) : cart;
-
-        if (up) {
-          const id = up.dataset.qtyUp;
-          const size = up.dataset.size || 'M';
-          const item = localCart.find(function(i) { return i.id === id && (i.size || 'M') === size; });
-          if (item) { item.qty = (item.qty || 1) + 1; }
-        }
-
-        if (down) {
-          const id = down.dataset.qtyDown;
-          const size = down.dataset.size || 'M';
-          const item = localCart.find(function(i) { return i.id === id && (i.size || 'M') === size; });
-          if (item) {
-            item.qty = (item.qty || 1) - 1;
-            if (item.qty <= 0) {
-              localCart = localCart.filter(function(i) { return !(i.id === id && (i.size || 'M') === size); });
-            }
-          }
-        }
-
-        if (remove) {
-          const id = remove.dataset.remove;
-          const size = remove.dataset.size || 'M';
-          localCart = localCart.filter(function(i) { return !(i.id === id && (i.size || 'M') === size); });
-        }
-
-        cart = localCart;
-        if (window.StorageUtils) {
-          window.StorageUtils.writeJSON("rv_cart", cart);
-        }
-        if (typeof window.renderCart === "function") window.renderCart();
-        else renderCart();
-        window.dispatchEvent(new Event("cartUpdated"));
-      });
-    }
+    // Cart drawer item qty/remove events are handled solely by NavbarComponent
+    // to prevent duplicate listeners (which caused qty to jump by +2/-2).
 
     const checkoutBtn = document.getElementById("checkoutBtn");
     if (checkoutBtn) {

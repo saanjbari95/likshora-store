@@ -17,6 +17,7 @@ class Banner(db.Model, TimestampMixin):
     cta_link = db.Column(db.String(255), nullable=True)
     display_order = db.Column(db.Integer, default=0, nullable=False)
     is_active = db.Column(db.Boolean, default=True, index=True, nullable=False)
+    version = db.Column(db.Integer, default=1, nullable=False)
 
     def __repr__(self):
         return f"<Banner id={self.id} title='{self.title}'>"

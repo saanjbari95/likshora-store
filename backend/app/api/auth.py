@@ -12,7 +12,7 @@ from app.auth.utils import (
     validate_phone_format,
 )
 from app.auth.decorators import require_auth
-from app.models import User, CustomerLoginLog
+from app.models import User, CustomerLoginLog, log_customer_activity
 from app.extensions import db, limiter
 from app.errors import APIException
 
@@ -39,7 +39,7 @@ def _db_query(query_fn, retry_delay: float = 2.0):
 
 
 @api_v1.route("/auth/signup", methods=["POST"])
-@limiter.limit("20 per minute")
+@limiter.limit("8 per minute; 30 per hour")
 def signup():
     """Customer signup endpoint via Supabase Auth."""
     data = request.get_json() or {}
@@ -48,8 +48,8 @@ def signup():
     name = (data.get("name") or "").strip()
     phone = validate_phone_format(data.get("phone")) or ""
 
-    if not name:
-        raise APIException("Name is required", status_code=400, code="VALIDATION_ERROR")
+    if not name or len(name) > 120:
+        raise APIException("Name is required and must be 120 characters or fewer", status_code=400, code="VALIDATION_ERROR")
 
     # Check if user email or phone already exists locally in DB
     # _db_query retries once after 2s if the connection fails (Render cold start)
@@ -156,6 +156,8 @@ def signup():
             code="DATABASE_ERROR",
         )
 
+    log_customer_activity(user.id, "account_registered", "user", user.id, {"role": user.role})
+
     return jsonify({
         "success": True,
         "message": "Account created successfully.",
@@ -170,15 +172,15 @@ def signup():
 
 
 @api_v1.route("/auth/login", methods=["POST"])
-@limiter.limit("20 per minute")
+@limiter.limit("10 per minute; 60 per hour")
 def login():
     """User authentication endpoint via Supabase Auth."""
     data = request.get_json() or {}
     email = validate_email_format(data.get("email"))
     password = data.get("password")
 
-    if not password:
-        raise APIException("Password is required", status_code=400, code="VALIDATION_ERROR")
+    if not password or not isinstance(password, str) or len(password) > 128:
+        raise APIException("Invalid email address or password", status_code=400, code="VALIDATION_ERROR")
 
     try:
         user = _db_query(lambda: User.query.filter_by(email=email).first())
@@ -187,7 +189,7 @@ def login():
     except Exception as exc:
         db.session.rollback()
         try:
-            current_app.logger.error(f"Database error during login user lookup for {email}: {exc}", exc_info=True)
+            current_app.logger.error(f"Database error during login user lookup: {type(exc).__name__}", exc_info=True)
         except Exception:
             pass
         raise APIException(
@@ -196,22 +198,12 @@ def login():
             code="SERVICE_UNAVAILABLE",
         )
 
-    if user and not user.is_active:
-        try:
-            log_entry = CustomerLoginLog(
-                user_id=user.id,
-                user_name=user.name,
-                user_email=user.email,
-                day_of_week=datetime.now(timezone.utc).strftime("%A"),
-            )
-            db.session.add(log_entry)
-            db.session.commit()
-        except Exception:
-            db.session.rollback()
-        raise APIException("Your account has been deactivated", status_code=403, code="ACCOUNT_DISABLED")
-
-    # Supabase Auth Login
+    # Authenticate with Supabase Auth FIRST so account status is never revealed before verifying credentials
     auth_data = supabase_auth.login(email=email, password=password)
+
+    if user and not user.is_active:
+        log_customer_activity(user.id, "login_blocked", "user", user.id, {"reason": "account_disabled"})
+        raise APIException("Your account has been deactivated", status_code=403, code="ACCOUNT_DISABLED")
 
     access_token = auth_data.get("access_token")
     refresh_token = auth_data.get("refresh_token")
@@ -299,6 +291,7 @@ def login():
             db.session.commit()
         except Exception:
             db.session.rollback()
+        log_customer_activity(user.id, "login_success", "user", user.id, {"role": user.role})
 
     return jsonify({
         "success": True,
@@ -326,22 +319,63 @@ def logout():
     auth_header = request.headers.get("Authorization", "")
     token = auth_header.split()[1] if " " in auth_header else ""
     supabase_auth.logout(token)
+    if getattr(g, "current_user", None):
+        log_customer_activity(g.current_user.id, "logout", "user", g.current_user.id)
     return jsonify({
         "success": True,
         "message": "Logged out successfully"
     }), 200
 
 
+def _resolve_reset_redirect_url(requested_url: str | None) -> str:
+    """Allow-list password reset redirect URLs so links land on reset-password.html safely."""
+    import re
+    from urllib.parse import urlparse
+
+    default_url = "https://likshora.com/pages/auth/reset-password.html"
+    if not requested_url or not isinstance(requested_url, str):
+        return default_url
+
+    candidate = requested_url.strip()
+    try:
+        parsed = urlparse(candidate)
+    except Exception:
+        return default_url
+
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return default_url
+
+    host = (parsed.hostname or "").lower()
+    path = parsed.path or ""
+
+    is_reset_path = path in ("/pages/auth/reset-password.html", "/pages/auth/reset-password")
+    is_allowed_host = (
+        host in ("likshora.com", "www.likshora.com", "localhost", "127.0.0.1")
+        or bool(re.match(r"^[a-z0-9-]+\.vercel\.app$", host))
+    )
+
+    if is_allowed_host and is_reset_path:
+        return f"{parsed.scheme}://{parsed.netloc}{path}"
+
+    return default_url
+
+
 @api_v1.route("/auth/reset-password", methods=["POST"])
-@limiter.limit("10 per minute")
+@limiter.limit("5 per minute; 15 per hour")
 def reset_password():
-    """Trigger password recovery email via Supabase Auth."""
+    """Trigger password recovery email via Supabase Auth with neutral response."""
     data = request.get_json() or {}
     email = validate_email_format(data.get("email"))
-    supabase_auth.recover_password(email)
+    redirect_to = _resolve_reset_redirect_url(data.get("redirect_to") or data.get("redirectTo"))
+    try:
+        supabase_auth.recover_password(email, redirect_to=redirect_to)
+    except APIException as exc:
+        if exc.status_code == 429:
+            raise
+        # Neutral response avoids disclosing whether an account exists
     return jsonify({
         "success": True,
-        "message": "Password recovery email sent"
+        "message": "If an account exists for this email, a password reset link has been sent."
     }), 200
 
 
@@ -358,16 +392,34 @@ def resend_verification():
 @api_v1.route("/auth/update-password", methods=["POST"])
 @limiter.limit("10 per minute")
 def update_password():
-    """Update password using access token from password recovery link."""
+    """Update password inside Supabase Auth using the authenticated recovery token."""
     data = request.get_json() or {}
-    access_token = data.get("access_token")
+    access_token = (data.get("access_token") or "").strip()
+    token_hash = (data.get("token_hash") or "").strip()
     new_password = validate_password_strength(data.get("password"))
+
+    if not access_token and token_hash:
+        verified = supabase_auth.verify_recovery_token_hash(token_hash, "recovery")
+        access_token = (verified.get("access_token") or "").strip()
+
     if not access_token:
-        raise APIException("Access token is required to update password", status_code=400, code="VALIDATION_ERROR")
+        raise APIException(
+            "Invalid or expired password reset link. Please request a new reset link.",
+            status_code=401,
+            code="INVALID_RECOVERY_TOKEN",
+        )
+
     supabase_auth.update_password_with_token(access_token, new_password)
+
+    # Revoke the recovery session immediately so the reset link cannot be reused
+    try:
+        supabase_auth.logout(access_token)
+    except Exception:
+        pass
+
     return jsonify({
         "success": True,
-        "message": "Password updated successfully. You can now log in."
+        "message": "Password updated successfully. You can now log in with your new password."
     }), 200
 
 

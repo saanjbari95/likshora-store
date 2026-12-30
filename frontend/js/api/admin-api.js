@@ -10,7 +10,7 @@ window.AdminAPI = (function() {
     },
 
     getAdminProducts: async function() {
-      const res = await window.APIClient.get("/products", { include_inactive: "true" });
+      const res = await window.APIClient.get("/products", { include_inactive: "true", per_page: 100 }, { noCache: true });
       if (res.success && res.data) {
         const products = Array.isArray(res.data) ? res.data : (res.data.products || []);
         return window.APIClient.response(true, products, null, res.status);
@@ -19,7 +19,7 @@ window.AdminAPI = (function() {
     },
 
     getProductById: async function(id) {
-      const res = await window.APIClient.get(`/products/${id}`);
+      const res = await window.APIClient.get(`/products/${encodeURIComponent(id)}`, {}, { noCache: true });
       if (res.success && res.data) {
         const product = res.data.product || res.data;
         return window.APIClient.response(true, product, null, res.status);
@@ -56,28 +56,112 @@ window.AdminAPI = (function() {
       return await window.APIClient.put("/products/inventory", { updates: updates });
     },
 
-    uploadImage: async function(file) {
+    uploadImage: async function(file, folder = "products") {
       const formData = new FormData();
       formData.append("file", file);
+      if (folder) formData.append("folder", folder);
 
+      let controller = null;
+      let timeoutId = null;
       try {
         const headers = {};
-        const token = window.StorageUtils ? window.StorageUtils.readJSON("rv_access_token", null) : null;
+        let token = null;
+        try {
+          const raw = localStorage.getItem("rv_access_token");
+          if (raw) token = JSON.parse(raw);
+        } catch (e) {
+          token = localStorage.getItem("rv_access_token");
+        }
         if (token) {
           headers["Authorization"] = `Bearer ${token}`;
         }
 
         const baseUrl = window.APIClient ? window.APIClient.getBaseURL() : "/api/v1";
+        if (typeof AbortController !== "undefined") {
+          controller = new AbortController();
+          timeoutId = setTimeout(function() { controller.abort(); }, 30000);
+        }
+
         const response = await fetch(`${baseUrl}/admin/upload`, {
           method: "POST",
           headers: headers,
-          body: formData
+          body: formData,
+          signal: controller ? controller.signal : undefined
         });
 
-        const data = await response.json();
-        return window.APIClient.response(response.ok, data.data || data, data.message || null, response.status);
+        let data = {};
+        try {
+          data = await response.json();
+        } catch (e) {
+          data = {};
+        }
+
+        const errMsg = !response.ok
+          ? ((data.error && (data.error.message || data.error)) || data.message || `Upload failed (HTTP ${response.status})`)
+          : null;
+
+        return window.APIClient.response(response.ok, response.ok ? (data.data || data) : null, errMsg, response.status);
       } catch (err) {
-        return window.APIClient.response(false, null, err.message || "Image upload failed", 500);
+        const msg = err && err.name === "AbortError"
+          ? "Image upload timed out. Please try again."
+          : (err && err.message ? err.message : "Image upload failed");
+        return window.APIClient.response(false, null, msg, 0);
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
+      }
+    },
+
+    uploadVideo: async function(file) {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      let controller = null;
+      let timeoutId = null;
+      try {
+        const headers = {};
+        let token = null;
+        try {
+          const raw = localStorage.getItem("rv_access_token");
+          if (raw) token = JSON.parse(raw);
+        } catch (e) {
+          token = localStorage.getItem("rv_access_token");
+        }
+        if (token) {
+          headers["Authorization"] = `Bearer ${token}`;
+        }
+
+        const baseUrl = window.APIClient ? window.APIClient.getBaseURL() : "/api/v1";
+        if (typeof AbortController !== "undefined") {
+          controller = new AbortController();
+          timeoutId = setTimeout(function() { controller.abort(); }, 90000);
+        }
+
+        const response = await fetch(`${baseUrl}/admin/upload-video`, {
+          method: "POST",
+          headers: headers,
+          body: formData,
+          signal: controller ? controller.signal : undefined
+        });
+
+        let data = {};
+        try {
+          data = await response.json();
+        } catch (e) {
+          data = {};
+        }
+
+        const errMsg = !response.ok
+          ? ((data.error && (data.error.message || data.error)) || data.message || `Video upload failed (HTTP ${response.status})`)
+          : null;
+
+        return window.APIClient.response(response.ok, response.ok ? (data.data || data) : null, errMsg, response.status);
+      } catch (err) {
+        const msg = err && err.name === "AbortError"
+          ? "Video upload timed out. Please try a smaller file."
+          : (err && err.message ? err.message : "Video upload failed");
+        return window.APIClient.response(false, null, msg, 0);
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
       }
     },
 

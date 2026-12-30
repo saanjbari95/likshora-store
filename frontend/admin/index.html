@@ -6,19 +6,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>LIKSHORA — Admin Portal</title>
   <script>
-    // Auth Guard: check if user has a valid admin session, otherwise redirect to login
+    // Relative redirects work on both file:// and HTTP/Vercel deployments
     try {
-      var rawSession = localStorage.getItem("rv_admin_session");
       var rawToken = localStorage.getItem("rv_access_token");
-      var session = rawSession && rawSession !== "null" ? rawSession : null;
+      var rawUser = localStorage.getItem("rv_current_user");
       var token = rawToken && rawToken !== "null" ? rawToken : null;
-      if (!session || !token) {
-        window.location.replace("/admin/pages/login.html");
+      var user = rawUser && rawUser !== "null" ? JSON.parse(rawUser) : null;
+      if (token && user && String(user.role || "").toLowerCase() === "admin") {
+        window.location.replace("pages/dashboard.html");
       } else {
-        window.location.replace("/admin/pages/dashboard.html");
+        window.location.replace("../pages/auth/login.html");
       }
     } catch (e) {
-      window.location.replace("/admin/pages/login.html");
+      window.location.replace("../pages/auth/login.html");
     }
   </script>
 </head>

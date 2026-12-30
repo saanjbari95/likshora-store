@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /pages/profile/
+Disallow: /pages/auth/
+Disallow: /pages/customer/checkout.html
+Disallow: /pages/customer/payment.html
+Disallow: /pages/customer/order-success.html
+
+Sitemap: https://likshora.com/sitemap.xml

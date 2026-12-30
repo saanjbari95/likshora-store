@@ -3,9 +3,43 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LIKSHORA — Kurtis for Women</title>
+<title>LIKSHORA — Contemporary Indian Kurtis for Women</title>
+<meta name="description" content="Shop Likshora's curated collection of breathable cotton kurtis blending Indian tradition with modern everyday elegance. Delivered across Mumbai and India.">
+<link rel="canonical" href="https://likshora.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="LIKSHORA">
+<meta property="og:title" content="LIKSHORA — Contemporary Indian Kurtis for Women">
+<meta property="og:description" content="Where elegance meets effortless style. Handpicked cotton kurtis for everyday comfort and festive grace.">
+<meta property="og:url" content="https://likshora.com/">
+<meta property="og:image" content="https://likshora.com/assets/images/hero-slide-1.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="LIKSHORA — Contemporary Indian Kurtis for Women">
+<meta name="twitter:description" content="Where elegance meets effortless style. Handpicked cotton kurtis delivered across India.">
+<meta name="twitter:image" content="https://likshora.com/assets/images/hero-slide-1.jpg">
+<meta name="theme-color" content="#442300">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "name": "LIKSHORA",
+  "url": "https://likshora.com/",
+  "logo": "https://likshora.com/assets/images/website/logo-icon.png",
+  "description": "Contemporary Indian kurtis crafted in breathable cotton blending tradition with modern everyday elegance.",
+  "contactPoint": {
+    "@type": "ContactPoint",
+    "telephone": "+91-8446664361",
+    "contactType": "customer service",
+    "areaServed": "IN",
+    "availableLanguage": ["en", "hi"]
+  },
+  "sameAs": [
+    "https://www.instagram.com/likshora?igsi=MXdmY21hYXExOWZncg=="
+  ]
+}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://likshora-store.onrender.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Work+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 
 <!-- Modular Frontend CSS Architecture -->
@@ -37,10 +71,10 @@
       </button>
 
       <div class="logo-corner" id="logoCorner">
-        <img src="assets/images/website/logo-icon.png" alt="Likshora Logo Icon" style="width: 42px; height: 42px; border-radius: 50%; object-fit: cover; box-shadow: 0 2px 8px rgba(52,11,16,0.25);">
+        <img src="assets/images/website/logo-icon.png" alt="Likshora Logo Icon" width="42" height="42" decoding="async" style="width: 42px; height: 42px; border-radius: 50%; object-fit: cover; box-shadow: 0 2px 8px rgba(52,11,16,0.25);">
       </div>
 
-      <nav class="main-nav" id="mainNav">
+      <nav class="main-nav" id="mainNav" aria-label="Main navigation">
         <a href="#home">Home</a>
         <a href="pages/customer/categories.html">Categories</a>
         <a href="#shop">Shop</a>
@@ -51,7 +85,7 @@
 
     <!-- LOGO — EXACT CENTRE OF THE HEADER -->
     <a href="#home" class="logo" id="logoSlot" title="LIKSHORA">
-      <img src="assets/images/website/logo-title.png" alt="LIKSHORA — Where Identity Meets Aura" style="height: 54px; max-width: 340px; width: auto; object-fit: contain;">
+      <img src="assets/images/website/logo-title.png" alt="LIKSHORA — Where Identity Meets Aura" width="220" height="54" decoding="async" style="height: 54px; max-width: 340px; width: auto; object-fit: contain;">
     </a>
 
     <div class="header-actions">
@@ -88,7 +122,7 @@
   <section class="hero-slider" id="home">
     <div class="hero-slides" id="heroSlides">
       <div class="hero-slide active">
-        <img src="assets/images/hero-slide-1.jpg" alt="Welcome to Likshora" loading="eager" fetchpriority="high">
+        <img src="assets/images/hero-slide-1.jpg" alt="Welcome to Likshora" width="1600" height="2000" loading="eager" fetchpriority="high" decoding="async">
       </div>
       <div class="hero-slide">
         <img src="assets/images/hero-slide-2.jpg" alt="Elegance, Made for You" loading="lazy" decoding="async">
@@ -183,10 +217,9 @@
   <!-- ============ PHOTOSHOOT VIDEO BANNER ============ -->
   <section class="photoshoot-video-section" id="photoshootVideo">
     <div class="video-banner-wrapper">
-      <video class="photoshoot-video" autoplay muted loop playsinline>
-        <source src="/assets/videos/vc.mp4" type="video/mp4">
+      <video class="photoshoot-video" autoplay muted loop playsinline preload="none" poster="assets/images/hero-slide-1.jpg" aria-label="Likshora behind the scenes photoshoot video">
         <source src="assets/videos/vc.mp4" type="video/mp4">
-        <source src="vc.mp4" type="video/mp4">
+        <source src="/assets/videos/vc.mp4" type="video/mp4">
         Your browser does not support the video tag.
       </video>
       <div class="video-banner-overlay">
@@ -821,7 +854,7 @@
     <button class="icon-btn modal-close login-close" id="accountClose">&times;</button>
 
     <div class="login-visual">
-      <img src="assets/images/website/custom-login-bg.jpg" alt="Login Visual" class="login-model-img">
+      <img src="assets/images/website/custom-login-bg.jpg" alt="Login Visual" class="login-model-img" loading="lazy" decoding="async">
       <div class="login-visual-copy">
         <p class="eyebrow">LIKSHORA</p>
         <h2>Where everyday<br>gets dressed up.</h2>

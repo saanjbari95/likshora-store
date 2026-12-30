@@ -14,14 +14,23 @@
 <link rel="stylesheet" href="../../css/responsive.css">
 <link rel="stylesheet" href="../../css/admin.css">
 
-  <!-- Anti-FOUC Blocking Auth Guard -->
+  <!-- Anti-FOUC Blocking Auth Guard (Server role verified by guard.js via /auth/me) -->
   <script>
-    if (window.location.pathname.includes("/admin") && !window.location.pathname.includes("login")) {
-      const session = localStorage.getItem("rv_admin_session");
-      if (!session || session === "null") {
-        window.location.replace("/admin/pages/login");
+    (function() {
+      try {
+        var rawToken = localStorage.getItem("rv_access_token");
+        var rawUser = localStorage.getItem("rv_current_user");
+        var token = rawToken && rawToken !== "null" && rawToken !== "undefined" ? rawToken : null;
+        var user = rawUser && rawUser !== "null" ? JSON.parse(rawUser) : null;
+        if (!token) {
+          window.location.replace("../../pages/auth/login.html");
+        } else if (user && String(user.role || "").toLowerCase() !== "admin") {
+          window.location.replace("../../index.html");
+        }
+      } catch (e) {
+        window.location.replace("../../pages/auth/login.html");
       }
-    }
+    })();
   </script>
 </head>
 <body>
@@ -29,7 +38,7 @@
 <div class="admin-app-shell">
 
   <!-- REUSABLE SIDEBAR COMPONENT -->
-  <aside class="admin-sidebar">
+  <aside class="admin-sidebar" id="adminSidebar">
     <div>
       <div class="admin-brand">
         <img src="../../assets/images/website/logo-icon.png" alt="Likshora Icon" style="width: 36px; height: 36px; border-radius: 8px; object-fit: cover;">
@@ -46,7 +55,6 @@
         <li class="admin-nav-item"><a href="orders.html"><span>📦</span> Orders &amp; Fulfillment</a></li>
         <li class="admin-nav-item"><a href="customers.html"><span>👥</span> Customer Records</a></li>
         <li class="admin-nav-item"><a href="website-content.html"><span>🌐</span> Website Content</a></li>
-        <li class="admin-nav-item"><a href="settings.html"><span>⚙️</span> Portal Settings</a></li>
       </ul>
     </div>
 
@@ -63,6 +71,7 @@
     <!-- REUSABLE HEADER COMPONENT -->
     <header class="admin-header">
       <div class="admin-header-left">
+        <button type="button" class="admin-menu-toggle" id="adminMenuToggle" aria-label="Toggle Sidebar Menu"><span></span><span></span><span></span></button>
         <h2 class="admin-header-title">Product Reviews Moderation</h2>
       </div>
 
@@ -129,6 +138,8 @@
   </div>
 </div>
 
+<div class="admin-sidebar-overlay" id="adminSidebarOverlay"></div>
+
 <!-- Modular Relative JavaScript Resources -->
 <script src="../../js/config.js"></script>
 <script src="../../js/utils/storage.js"></script>
@@ -140,7 +151,7 @@
 <script src="../../js/components/pagination.js"></script>
 
 <!-- Admin Controllers -->
-<script src="../../js/admin/login.js"></script>
+<script src="../../js/admin/guard.js"></script>
 <script src="../../js/admin/reviews.js"></script>
 </body>
 </html>

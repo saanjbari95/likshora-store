@@ -105,12 +105,101 @@
     </div>
 
 
+    <!-- ============ FILTER & SORT TOOLBAR (ADVANCED COLLAPSIBLE) ============ -->
+    <div class="filter-bar" role="region" aria-label="Product filters">
+      <div class="filter-groups">
+        <label class="filter-group" for="categoryFilter">Collection:
+          <select id="categoryFilter" class="filter-select">
+            <option value="all">All Collections</option>
+            <option value="neer">Neer</option>
+            <option value="noor">Noor</option>
+            <option value="preet">Preet</option>
+            <option value="reet">Reet</option>
+            <option value="vanya">Vanya</option>
+          </select>
+        </label>
+        <label class="filter-group" for="sortSelect">Sort:
+          <select id="sortSelect" class="sort-select">
+            <option value="featured">Relevance / Featured</option>
+            <option value="price-asc">Price: Low to High</option>
+            <option value="price-desc">Price: High to Low</option>
+            <option value="rating-desc">Top Rated</option>
+          </select>
+        </label>
+        <button type="button" class="lk-advanced-toggle lk-filter-btn-desktop" id="lkAdvFilterToggle" aria-expanded="false" aria-controls="lkAdvFilterPanel" data-tooltip="Show or hide price, size, and availability filters">
+          Filters <span aria-hidden="true">▾</span>
+        </button>
+      </div>
+      <div class="filter-actions-col">
+        <div class="filter-meta-row">
+          <p class="results-count" id="resultsCount" aria-live="polite">Showing items</p>
+          <button type="button" class="lk-advanced-toggle" id="lkToggleBulkMode" aria-pressed="false" data-tooltip="Select multiple products to save to wishlist">Select Multiple</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="lk-filter-backdrop" id="lkMobileFilterOverlay" aria-hidden="true"></div>
+    <div class="lk-advanced-panel hidden" id="lkAdvFilterPanel" role="region" aria-label="Advanced product filters">
+      <div class="lk-filter-sheet-head">
+        <h3>Filters</h3>
+        <button type="button" class="lk-cmd-close" id="lkMobileFilterClose" aria-label="Close filters">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="lk-filter-sheet-body">
+        <div class="lk-filter-price-row">
+          <label class="lk-filter-field" for="minPriceFilter">Min Price (₹)
+            <input type="number" id="minPriceFilter" min="0" step="50" placeholder="0" style="width:110px;">
+          </label>
+          <label class="lk-filter-field" for="maxPriceFilter">Max Price (₹)
+            <input type="number" id="maxPriceFilter" min="0" step="50" placeholder="2000" style="width:110px;">
+          </label>
+        </div>
+        <div class="lk-filter-field">
+          <span>Size</span>
+          <div class="lk-size-pills" id="sizeFilterGroup" role="group" aria-label="Filter by size">
+            <button type="button" class="lk-size-pill active" data-size-filter="">All</button>
+            <button type="button" class="lk-size-pill" data-size-filter="S">S</button>
+            <button type="button" class="lk-size-pill" data-size-filter="M">M</button>
+            <button type="button" class="lk-size-pill" data-size-filter="L">L</button>
+            <button type="button" class="lk-size-pill" data-size-filter="XL">XL</button>
+            <button type="button" class="lk-size-pill" data-size-filter="XXL">XXL</button>
+          </div>
+        </div>
+        <label class="lk-filter-field" for="availabilityFilter">Availability
+          <select id="availabilityFilter">
+            <option value="all">All Items</option>
+            <option value="in-stock">In Stock Only</option>
+            <option value="out-of-stock">Out of Stock</option>
+          </select>
+        </label>
+        <button type="button" class="btn btn-outline lk-desktop-clear-btn" id="clearFiltersBtn" style="padding:0.55em 1em;font-size:0.76rem;">Clear All</button>
+      </div>
+      <div class="lk-filter-sheet-foot">
+        <button type="button" class="btn btn-outline" id="lkMobileClearFiltersBtn">Clear All</button>
+        <button type="button" class="btn btn-primary" id="lkApplyFiltersBtn">Apply Filters</button>
+      </div>
+    </div>
+
+    <div class="lk-filter-chips hidden" id="activeFilterChips" aria-label="Active filters"></div>
+
+    <div class="lk-bulk-bar hidden" id="productBulkBar" role="region" aria-label="Bulk actions">
+      <div style="display:flex;align-items:center;gap:0.8em;flex-wrap:wrap;">
+        <strong id="productBulkCount" style="font-size:0.88rem;">0 selected</strong>
+        <button type="button" class="btn btn-outline" id="bulkSelectAllProducts" style="padding:0.4em 0.85em;font-size:0.75rem;">Select All</button>
+        <button type="button" class="btn btn-outline" id="bulkDeselectAllProducts" style="padding:0.4em 0.85em;font-size:0.75rem;">Clear Selection</button>
+      </div>
+      <div style="display:flex;gap:0.6em;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary" id="bulkAddToWishlistBtn" style="padding:0.45em 1em;font-size:0.76rem;">Add Selected to Wishlist</button>
+      </div>
+    </div>
+
     <!-- ============ PRODUCT GRID ============ -->
     <section class="products-section">
       <div class="product-grid" id="productGrid">
         <!-- Injected by products.js -->
       </div>
-
+      <div id="paginationContainer"></div>
     </section>
 
   </main>

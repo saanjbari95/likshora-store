@@ -4,12 +4,14 @@ import os
 from dotenv import load_dotenv
 
 load_dotenv()
-BASE_URL = "https://likshora-api.onrender.com"
-EMAIL = "karanrajput.officials@gmail.com"
-PASSWORD = "Karan@2026"
+BASE_URL = os.environ.get("API_BASE_URL", "https://likshora-store.onrender.com")
+EMAIL = os.environ.get("ADMIN_EMAIL", "")
+PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+if not EMAIL or not PASSWORD:
+    raise SystemExit("Set ADMIN_EMAIL and ADMIN_PASSWORD environment variables before running this script.")
 
-SUPABASE_URL = dict(os.environ).get("SUPABASE_URL") or "https://sarebabwvlfpakoedens.supabase.co"
-SUPABASE_SERVICE_ROLE_KEY = dict(os.environ).get("SUPABASE_SERVICE_ROLE_KEY")
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
+SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
 head = {
     "apikey": SUPABASE_SERVICE_ROLE_KEY,
     "Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}",

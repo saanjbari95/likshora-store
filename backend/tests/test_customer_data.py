@@ -234,10 +234,10 @@ def test_admin_profile_and_password_endpoints(client, test_setup):
     assert res.json["data"]["name"] == "Updated Admin"
     assert res.json["data"]["phone"] == "9998887770"
 
-    # 3. Update password
-    res = client.put("/api/v1/admin/password", json={"current_password": "Karan@2026", "new_password": "NewSecretPassword123"}, headers=headers_admin)
-    assert res.status_code == 200
-    assert res.json["success"] is True
+    # 3. Verify local custom password hashing endpoint is disabled in favor of Supabase Auth
+    res = client.put("/api/v1/admin/password", json={"current_password": "TestPassword123", "new_password": "NewSecretPassword123"}, headers=headers_admin)
+    assert res.status_code == 400
+    assert res.json["error"]["code"] == "USE_SUPABASE_PASSWORD_RESET"
 
 
 def test_signup_to_admin_customer_records_integration(client, test_setup, monkeypatch):

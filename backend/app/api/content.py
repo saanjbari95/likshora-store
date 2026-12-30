@@ -2,6 +2,7 @@ import json
 from flask import jsonify, request
 from app.api import api_v1
 from app.auth.decorators import require_admin
+from app.auth.utils import validate_safe_url
 from app.models import Banner, RotatingModel, SiteContent
 from app.extensions import db
 from app.errors import APIException
@@ -9,15 +10,23 @@ from app.errors import APIException
 DEFAULT_SITE_CONTENT = {
     "heroTitle": "Kurtas, coloured for everyday wear.",
     "heroSubtitle": "Handcrafted cotton kurtas, tunic sets, and breezy co-ords designed for effortless modern lifestyle.",
+    "heroTagline": "Where elegance meets effortless style.",
+    "heroImage": "assets/images/hero-slide-1.jpg",
     "heroCtaText": "Explore Collection",
     "announcementText": "Low shipping charges, delivered across Mumbai",
     "announcementActive": True,
     "categoriesEyebrow": "Explore Collections",
     "categoriesTitle": "Curated Categories",
+    "categoryItems": [],
     "bestCollectionEyebrow": "Handpicked Selection",
     "bestCollectionTitle": "OUR BEST COLLECTION",
+    "bestCollectionProductIds": [],
+    "videoUrl": "assets/videos/vc.mp4",
+    "videoTitle": "The Craft & Silhouette Edit",
+    "videoEyebrow": "Behind The Scenes",
     "newArrivalsEyebrow": "New Arrivals",
     "newArrivalsTitle": "This week's kurta edit",
+    "weekKurtaProductIds": [],
     "banner1": {
         "title": "Festive Kurta Edit",
         "eyebrow": "Handcrafted Selection",
@@ -39,15 +48,20 @@ DEFAULT_SITE_CONTENT = {
     "contactEmail": "care@LIKSHORA.com",
     "contactPhone": "+91 8446664361",
     "studioAddress": "Flat No. 401/402, Building No. 7B, Sector-2, Roop Rajat Park, Maan, Boisar (East) – 401501",
+    "contactHours": "Monday to Saturday, 10:00 AM – 7:00 PM IST",
+    "socialInstagram": "https://www.instagram.com/likshora?igsi=MXdmY21hYXExOWZncg==",
+    "socialFacebook": "",
+    "socialWhatsapp": "https://wa.me/918446664361",
     "footerBrandBio": "Kurtas, coloured for everyday wear.",
     "copyrightText": "© 2026 Likshora. All rights reserved.",
 }
 
 DEFAULT_HERO_SLIDES = [
-    {"title": "Kurtas cut for colour, comfort and everyday.", "caption": "Handcrafted cotton kurtas, tunic sets, and breezy co-ords designed for effortless modern lifestyle.", "image_url": "../../assets/images/products/model-photo-1.jpg", "cta_text": "Shop the edit", "cta_link": "#shop", "display_order": 0},
-    {"title": "Courtyard Serenade Edit", "caption": "Embroidered stoles and rich textured fabrics designed for warm Indian afternoons.", "image_url": "../../assets/images/products/model-photo-2.jpg", "cta_text": "Shop Kurta Sets", "cta_link": "pages/customer/products.html?category=sets", "display_order": 1},
-    {"title": "Timeless Pillars of Grace", "caption": "Breezy silhouettes and traditional artistry crafted for contemporary wear.", "image_url": "../../assets/images/products/model-photo-4.jpg", "cta_text": "Discover Co-ords", "cta_link": "pages/customer/products.html?category=coords", "display_order": 2},
-    {"title": "Pure White Artisanal Story", "caption": "Lightweight cottons and crisp tailored details for everyday elegance.", "image_url": "../../assets/images/products/model-photo-7.jpg", "cta_text": "View New Arrivals", "cta_link": "#shop", "display_order": 3},
+    {"title": "Welcome to Likshora", "caption": "Where elegance meets effortless style.", "image_url": "assets/images/hero-slide-1.jpg", "cta_text": "Shop the edit", "cta_link": "#shop", "display_order": 0},
+    {"title": "Elegance, Made for You", "caption": "Timeless styles designed to make every moment beautiful.", "image_url": "assets/images/hero-slide-2.jpg", "cta_text": "Shop the edit", "cta_link": "#shop", "display_order": 1},
+    {"title": "Where Tradition Meets Trend", "caption": "Contemporary fashion inspired by timeless Indian elegance.", "image_url": "assets/images/hero-slide-3.jpg", "cta_text": "Shop the edit", "cta_link": "#shop", "display_order": 2},
+    {"title": "Timeless Looks, Modern You", "caption": "Classic charm with a modern touch.", "image_url": "assets/images/hero-slide-4.jpg", "cta_text": "Shop the edit", "cta_link": "#shop", "display_order": 3},
+    {"title": "Everyday, But Effortless", "caption": "Comfortable styles made for your everyday moments.", "image_url": "assets/images/hero-slide-5.jpg", "cta_text": "Shop the edit", "cta_link": "#shop", "display_order": 4},
 ]
 
 DEFAULT_ROTATING_MODELS = [
@@ -166,31 +180,37 @@ def update_site_content():
     """Update dynamic site content, banners, and rotating models (Admin-only)."""
     data = request.get_json() or {}
 
+    url_keys = {"heroImage", "videoUrl", "socialInstagram", "socialFacebook", "socialWhatsapp"}
     # Update Key-Value SiteContent entries
     for key in DEFAULT_SITE_CONTENT.keys():
         if key in data:
             val = data[key]
+            if key in url_keys and isinstance(val, str) and val.strip():
+                val = validate_safe_url(val, key)
             str_val = json.dumps(val) if isinstance(val, (dict, list, bool)) else str(val)
+            if len(str_val) > 50000:
+                raise APIException(f"Content field '{key}' exceeds maximum size", status_code=400, code="VALIDATION_ERROR")
             item = SiteContent.query.filter_by(key=key).first()
             if item:
                 item.value = str_val
+                item.version = int(getattr(item, "version", 1) or 1) + 1
             else:
-                db.session.add(SiteContent(key=key, value=str_val))
+                db.session.add(SiteContent(key=key, value=str_val, version=1))
 
     # Sync hero slides if provided in payload
     if "heroSlides" in data and isinstance(data["heroSlides"], list):
-        # Deactivate or remove existing banners and re-sync
         Banner.query.delete()
-        for idx, slide in enumerate(data["heroSlides"]):
-            img_url = slide.get("image") or slide.get("image_url") or ""
+        for idx, slide in enumerate(data["heroSlides"][:30]):
+            img_url = validate_safe_url(slide.get("image") or slide.get("image_url") or "", "banner image")
+            cta_link = validate_safe_url(slide.get("ctaLink") or slide.get("cta_link") or "", "banner ctaLink")
             order_val = int(slide.get("displayOrder", slide.get("display_order", idx)))
             if img_url:
                 db.session.add(Banner(
-                    title=slide.get("title") or f"Slide {idx + 1}",
-                    subtitle=slide.get("caption") or slide.get("subtitle") or slide.get("description"),
+                    title=str(slide.get("title") or f"Slide {idx + 1}")[:255],
+                    subtitle=str(slide.get("caption") or slide.get("subtitle") or slide.get("description") or "")[:500] or None,
                     image_url=img_url,
-                    cta_text=slide.get("ctaText") or slide.get("cta_text"),
-                    cta_link=slide.get("ctaLink") or slide.get("cta_link"),
+                    cta_text=str(slide.get("ctaText") or slide.get("cta_text") or "")[:100] or None,
+                    cta_link=cta_link or None,
                     display_order=order_val,
                     is_active=True,
                 ))
@@ -198,17 +218,18 @@ def update_site_content():
     # Sync rotating model slider if provided in payload
     if "rotatingModels" in data and isinstance(data["rotatingModels"], list):
         RotatingModel.query.delete()
-        for idx, mod in enumerate(data["rotatingModels"]):
-            img_url = mod.get("image") or mod.get("image_url") or ""
+        for idx, mod in enumerate(data["rotatingModels"][:50]):
+            img_url = validate_safe_url(mod.get("image") or mod.get("image_url") or "", "rotating model image")
+            link_url = validate_safe_url(mod.get("linkUrl") or mod.get("link_url") or "", "rotating model link")
             order_val = int(mod.get("displayOrder", mod.get("display_order", idx)))
             if img_url:
                 db.session.add(RotatingModel(
-                    name=mod.get("name") or f"Model {idx + 1}",
-                    title=mod.get("title"),
-                    tagline=mod.get("tagline"),
-                    description=mod.get("description"),
+                    name=str(mod.get("name") or f"Model {idx + 1}")[:200],
+                    title=str(mod.get("title") or "")[:255] or None,
+                    tagline=str(mod.get("tagline") or "")[:255] or None,
+                    description=str(mod.get("description") or "")[:2000] or None,
                     image_url=img_url,
-                    link_url=mod.get("linkUrl") or mod.get("link_url"),
+                    link_url=link_url or None,
                     display_order=order_val,
                     is_active=True,
                 ))
@@ -282,17 +303,32 @@ def update_banner(banner_id):
         raise APIException("Banner not found", status_code=404, code="BANNER_NOT_FOUND")
 
     data = request.get_json() or {}
-    if "title" in data: banner.title = data["title"]
-    if "subtitle" in data: banner.subtitle = data["subtitle"]
-    if "tagline" in data: banner.tagline = data["tagline"]
-    if "image_url" in data: banner.image_url = data["image_url"]
-    if "cta_text" in data: banner.cta_text = data["cta_text"]
-    if "cta_link" in data: banner.cta_link = data["cta_link"]
+    expected_version = data.get("expected_version", data.get("version"))
+    if expected_version is not None:
+        try:
+            exp_v = int(expected_version)
+        except (ValueError, TypeError):
+            raise APIException("version must be an integer", status_code=400, code="INVALID_VERSION")
+        cur_v = int(getattr(banner, "version", 1) or 1)
+        if exp_v != cur_v:
+            raise APIException(
+                "This banner was modified by another administrator. Please reload before saving.",
+                status_code=409,
+                code="VERSION_CONFLICT",
+                payload={"current_version": cur_v},
+            )
+    if "title" in data: banner.title = str(data["title"])[:255] if data["title"] is not None else None
+    if "subtitle" in data: banner.subtitle = str(data["subtitle"])[:500] if data["subtitle"] is not None else None
+    if "tagline" in data: banner.tagline = str(data["tagline"])[:255] if data["tagline"] is not None else None
+    if "image_url" in data: banner.image_url = validate_safe_url(data["image_url"], "image_url")
+    if "cta_text" in data: banner.cta_text = str(data["cta_text"])[:100] if data["cta_text"] is not None else None
+    if "cta_link" in data: banner.cta_link = validate_safe_url(data["cta_link"], "cta_link")
     if "display_order" in data: banner.display_order = int(data["display_order"])
     if "is_active" in data: banner.is_active = bool(data["is_active"])
+    banner.version = int(getattr(banner, "version", 1) or 1) + 1
 
     db.session.commit()
-    return jsonify({"success": True, "message": "Banner updated successfully"}), 200
+    return jsonify({"success": True, "message": "Banner updated successfully", "data": {"id": banner.id, "version": banner.version}}), 200
 
 
 @api_v1.route("/banners/<int:banner_id>", methods=["DELETE"])

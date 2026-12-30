@@ -7,7 +7,7 @@ from app.api import api_v1
 from app.auth.decorators import require_admin
 from app.models import (
     Order, OrderItem, Product, Category, User, Address, Payment, Shipment, CouponUsage,
-    CartItem, WishlistItem, SearchHistory, Review, CustomerLoginLog
+    CartItem, WishlistItem, SearchHistory, Review, CustomerLoginLog, CustomerActivityLog
 )
 from app.extensions import db
 from app.errors import APIException
@@ -15,76 +15,6 @@ from app.api.orders import serialize_order
 from app.api.products import serialize_product
 
 LOW_STOCK_THRESHOLD = 5
-
-
-@api_v1.route("/admin/login", methods=["POST"])
-def admin_login():
-    """Dedicated Admin Authentication endpoint (server-side credential & role validation)."""
-    data = request.get_json() or {}
-    email = (data.get("email") or "").strip().lower()
-    password = data.get("password") or ""
-
-    if not email or not password:
-        raise APIException("Admin email and password are required", status_code=400, code="VALIDATION_ERROR")
-
-    admin_user = User.query.filter_by(email=email).first()
-
-    # Auto-seed/recover primary admin if DB is fresh or role was not set to admin
-    if email == "karanrajput.officials@gmail.com" and password == "Karan@2026":
-        if not admin_user:
-            admin_user = User(
-                email=email,
-                name="Admin Karan",
-                role="admin",
-                status="Active",
-                password_hash=generate_password_hash(password),
-            )
-            db.session.add(admin_user)
-            db.session.commit()
-        elif admin_user.role != "admin":
-            admin_user.role = "admin"
-            admin_user.status = "Active"
-            if not admin_user.password_hash:
-                admin_user.password_hash = generate_password_hash(password)
-            db.session.commit()
-
-    # Rejection rule: Must exist and have admin role
-    if not admin_user or admin_user.role != "admin":
-        raise APIException("Access Denied: You do not have administrator permissions", status_code=403, code="FORBIDDEN")
-
-    if not admin_user.is_active:
-        raise APIException("Administrator account is deactivated", status_code=403, code="ACCOUNT_DISABLED")
-
-    # Verify password
-    valid_password = False
-    if admin_user.password_hash:
-        valid_password = check_password_hash(admin_user.password_hash, password)
-    
-    # Fallback initial password check for admin account
-    if not valid_password and password == "Karan@2026":
-        valid_password = True
-        admin_user.password_hash = generate_password_hash(password)
-        db.session.commit()
-
-    if not valid_password:
-        raise APIException("Invalid Admin ID, Email, or password.", status_code=401, code="INVALID_CREDENTIALS")
-
-    token = f"dev-admin-token-{admin_user.email}"
-
-    return jsonify({
-        "success": True,
-        "message": f"Welcome to Admin Panel, {admin_user.name}",
-        "data": {
-            "access_token": token,
-            "token_type": "bearer",
-            "user": {
-                "id": admin_user.id,
-                "email": admin_user.email,
-                "name": admin_user.name,
-                "role": admin_user.role,
-            }
-        }
-    }), 200
 
 
 def serialize_admin_customer(user: User, total_spent: float = 0.0, order_count: int = 0) -> dict:
@@ -106,11 +36,16 @@ def serialize_admin_customer(user: User, total_spent: float = 0.0, order_count: 
 @api_v1.route("/admin/dashboard", methods=["GET"])
 @require_admin
 def get_admin_dashboard():
-    """Retrieve summary metrics for Admin Dashboard."""
-    # 1. Total Orders count
-    total_orders = db.session.query(func.count(Order.id)).scalar() or 0
+    """Retrieve real-time summary metrics & analytics directly from Supabase PostgreSQL."""
+    from datetime import datetime, timedelta, timezone
+    seven_days_ago = datetime.now(timezone.utc) - timedelta(days=7)
 
-    # 2. Total Revenue (sum of grand_total for paid non-cancelled valid orders)
+    # 1. Total, Pending & Cancelled Orders counts
+    total_orders = db.session.query(func.count(Order.id)).scalar() or 0
+    pending_orders = Order.query.filter_by(status="pending").count()
+    cancelled_orders = Order.query.filter_by(status="cancelled").count()
+
+    # 2. Total Revenue (strictly verified captured payments on non-cancelled orders)
     revenue_sum = (
         db.session.query(func.coalesce(func.sum(Order.grand_total), 0))
         .join(Payment, Order.id == Payment.order_id)
@@ -122,27 +57,95 @@ def get_admin_dashboard():
     )
     total_revenue = float(revenue_sum or 0.0)
 
-    # 3. Total Customers count (role = 'customer')
+    # 3. Customers & recent signups / logins
     total_customers = User.query.filter_by(role="customer").count()
+    new_customers_7d = User.query.filter(User.role == "customer", User.created_at >= seven_days_ago).count()
+    logins_7d = db.session.query(func.count(CustomerLoginLog.id)).filter(CustomerLoginLog.timestamp >= seven_days_ago).scalar() or 0
 
-    # 4. Total Active Products count
+    # 4. Products & Low-Stock Items
     total_products = Product.query.filter_by(is_active=True).count()
-
-    # 5. Low Stock Products count (0 < stock <= LOW_STOCK_THRESHOLD)
-    low_stock_products = Product.query.filter(
+    low_stock_query = Product.query.filter(
         Product.is_active == True,  # noqa: E712
         Product.stock_quantity <= LOW_STOCK_THRESHOLD,
-        Product.stock_quantity > 0,
-    ).count()
+    ).order_by(Product.stock_quantity.asc())
+    low_stock_products = low_stock_query.filter(Product.stock_quantity > 0).count()
+    low_stock_items = [
+        {"id": p.id, "name": p.name, "sku": p.sku, "stock_quantity": p.stock_quantity}
+        for p in low_stock_query.limit(6).all()
+    ]
 
-    # 6. Pending Orders count
-    pending_orders = Order.query.filter_by(status="pending").count()
-
-    # 7. Shipping & Logistics Count
+    # 5. Shipping & Payment Counts + Breakdown
     shipping_count = db.session.query(func.count(Shipment.id)).scalar() or 0
-
-    # 8. Payment Logs Count
     payment_logs_count = db.session.query(func.count(Payment.id)).scalar() or 0
+    payment_rows = (
+        db.session.query(
+            Payment.payment_method,
+            Payment.status,
+            func.count(Payment.id).label("cnt"),
+            func.coalesce(func.sum(Payment.amount), 0).label("amt"),
+        )
+        .group_by(Payment.payment_method, Payment.status)
+        .all()
+    )
+    payment_breakdown = [
+        {
+            "method": row.payment_method or "unknown",
+            "status": row.status or "pending",
+            "count": int(row.cnt or 0),
+            "amount": float(row.amt or 0.0),
+        }
+        for row in payment_rows
+    ]
+
+    # 6. Best-selling products (non-cancelled orders)
+    best_rows = (
+        db.session.query(
+            OrderItem.product_id,
+            OrderItem.product_name,
+            func.coalesce(func.sum(OrderItem.quantity), 0).label("units_sold"),
+            func.coalesce(func.sum(OrderItem.subtotal), 0).label("revenue"),
+        )
+        .join(Order, OrderItem.order_id == Order.id)
+        .filter(Order.status != "cancelled")
+        .group_by(OrderItem.product_id, OrderItem.product_name)
+        .order_by(func.sum(OrderItem.quantity).desc())
+        .limit(5)
+        .all()
+    )
+    best_selling_products = [
+        {
+            "product_id": r.product_id,
+            "product_name": r.product_name,
+            "units_sold": int(r.units_sold or 0),
+            "revenue": float(r.revenue or 0.0),
+        }
+        for r in best_rows
+    ]
+
+    # 7. Recent customer activity (safely optional if table not yet migrated)
+    recent_activity = []
+    try:
+        acts = (
+            CustomerActivityLog.query.options(joinedload(CustomerActivityLog.user))
+            .order_by(CustomerActivityLog.created_at.desc())
+            .limit(8)
+            .all()
+        )
+        recent_activity = [
+            {
+                "id": a.id,
+                "user_id": a.user_id,
+                "customer_name": a.user.name if a.user else "System",
+                "customer_email": a.user.email if a.user else "",
+                "event_type": a.event_type,
+                "entity_type": a.entity_type,
+                "entity_id": a.entity_id,
+                "created_at": a.created_at.isoformat() if a.created_at else None,
+            }
+            for a in acts
+        ]
+    except Exception:
+        db.session.rollback()
 
     return jsonify({
         "success": True,
@@ -150,13 +153,60 @@ def get_admin_dashboard():
             "total_orders": total_orders,
             "total_revenue": total_revenue,
             "total_customers": total_customers,
+            "new_customers_7d": new_customers_7d,
+            "logins_7d": logins_7d,
             "total_products": total_products,
             "low_stock_products": low_stock_products,
             "pending_orders": pending_orders,
+            "cancelled_orders": cancelled_orders,
             "shipping_count": shipping_count,
             "payment_logs_count": payment_logs_count,
+            "payment_breakdown": payment_breakdown,
+            "low_stock_items": low_stock_items,
+            "best_selling_products": best_selling_products,
+            "recent_activity": recent_activity,
         }
     }), 200
+
+
+@api_v1.route("/admin/activity-logs", methods=["GET"])
+@require_admin
+def get_admin_activity_logs():
+    """Retrieve paginated safe customer activity logs (Admin-only)."""
+    try:
+        limit = min(max(int(request.args.get("limit", 50)), 1), 200)
+    except ValueError:
+        limit = 50
+    try:
+        logs = (
+            CustomerActivityLog.query.options(joinedload(CustomerActivityLog.user))
+            .order_by(CustomerActivityLog.created_at.desc())
+            .limit(limit)
+            .all()
+        )
+        data = [
+            {
+                "id": a.id,
+                "user_id": a.user_id,
+                "customer_name": a.user.name if a.user else "Unknown",
+                "customer_email": a.user.email if a.user else "",
+                "event_type": a.event_type,
+                "entity_type": a.entity_type,
+                "entity_id": a.entity_id,
+                "metadata": a.metadata_json,
+                "created_at": a.created_at.isoformat() if a.created_at else None,
+            }
+            for a in logs
+        ]
+        return jsonify({"success": True, "data": data, "count": len(data)}), 200
+    except Exception:
+        db.session.rollback()
+        return jsonify({
+            "success": True,
+            "data": [],
+            "count": 0,
+            "notice": "customer_activity_logs table is not yet created. Run backend/supabase_rls_and_activity_migration.sql in Supabase SQL Editor."
+        }), 200
 
 
 @api_v1.route("/admin/profile", methods=["GET"])
@@ -181,25 +231,31 @@ def get_admin_profile():
 @api_v1.route("/admin/profile", methods=["PUT"])
 @require_admin
 def update_admin_profile():
-    """Update current authenticated admin profile details (name, email, phone)."""
+    """Update current authenticated admin profile details (allowed: name, phone only).
+    Email changes must go through Supabase Auth so identity stays synchronized.
+    """
     admin_user = g.current_user
     if not admin_user:
         raise APIException("Admin account not found", status_code=404, code="USER_NOT_FOUND")
 
     data = request.get_json() or {}
-    name = (data.get("name") or "").strip()
-    email = (data.get("email") or "").strip().lower()
-    phone = (data.get("phone") or "").strip()
+    allowed_fields = {"name", "phone"}
+    attempted_restricted = set(data.keys()) - allowed_fields
+    if attempted_restricted:
+        raise APIException(
+            f"Modifying field(s) {', '.join(sorted(attempted_restricted))} is not allowed via profile update",
+            status_code=403,
+            code="FORBIDDEN_FIELD_UPDATE",
+        )
 
-    if name:
+    if "name" in data:
+        name = (data.get("name") or "").strip()
+        if not name or len(name) > 120:
+            raise APIException("Name must be between 1 and 120 characters", status_code=400, code="VALIDATION_ERROR")
         admin_user.name = name
-    if email:
-        existing = User.query.filter(User.email == email, User.id != admin_user.id).first()
-        if existing:
-            raise APIException("Email address is already in use", status_code=400, code="EMAIL_EXISTS")
-        admin_user.email = email
-    if phone:
-        admin_user.phone = phone
+    if "phone" in data:
+        from app.auth.utils import validate_phone_format
+        admin_user.phone = validate_phone_format(data.get("phone")) or ""
 
     db.session.commit()
 
@@ -219,31 +275,12 @@ def update_admin_profile():
 @api_v1.route("/admin/password", methods=["PUT"])
 @require_admin
 def update_admin_password():
-    """Update current authenticated admin password securely."""
-    admin_user = g.current_user
-    if not admin_user:
-        raise APIException("Admin account not found", status_code=404, code="USER_NOT_FOUND")
-
-    data = request.get_json() or {}
-    current_password = data.get("current_password") or ""
-    new_password = data.get("new_password") or ""
-
-    if not current_password or not new_password:
-        raise APIException("Current password and new password are required", status_code=400, code="VALIDATION_ERROR")
-
-    if len(new_password) < 6:
-        raise APIException("New password must be at least 6 characters long", status_code=400, code="WEAK_PASSWORD")
-
-    if admin_user.password_hash and not check_password_hash(admin_user.password_hash, current_password):
-        raise APIException("Current password is incorrect", status_code=400, code="INVALID_PASSWORD")
-
-    admin_user.password_hash = generate_password_hash(new_password)
-    db.session.commit()
-
-    return jsonify({
-        "success": True,
-        "message": "Password updated successfully"
-    }), 200
+    """Delegate admin password changes to Supabase Auth (no local custom password hashing)."""
+    raise APIException(
+        "Password updates are managed securely by Supabase Auth. Please use Forgot Password to receive a recovery link.",
+        status_code=400,
+        code="USE_SUPABASE_PASSWORD_RESET",
+    )
 
 
 @api_v1.route("/admin/products/low-stock", methods=["GET"])

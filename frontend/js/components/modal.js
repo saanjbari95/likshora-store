@@ -1,9 +1,54 @@
 /* =========================================================
-   LIKSHORA — Modal Component System
-   Reusable modal manager for dialogs, auth, checkout & about
+   LIKSHORA — Accessible Modal Component System
+   Reusable modal manager with focus trapping, ARIA roles,
+   Escape closing & focus restoration
    ========================================================= */
 
-window.Modal = (function() {
+window.Modal = (function () {
+  const lastFocusedMap = new Map();
+  const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  function getOpenOverlays() {
+    return Array.from(document.querySelectorAll(".modal-overlay.open, .login-overlay.open, .cart-drawer.open"));
+  }
+
+  function applyDialogA11y(el) {
+    if (!el) return;
+    if (!el.hasAttribute("role")) el.setAttribute("role", "dialog");
+    el.setAttribute("aria-modal", "true");
+    el.setAttribute("aria-hidden", "false");
+    const heading = el.querySelector("h2, h3");
+    if (heading && !el.hasAttribute("aria-labelledby")) {
+      if (!heading.id) heading.id = "lk_dlg_title_" + Math.random().toString(36).slice(2, 8);
+      el.setAttribute("aria-labelledby", heading.id);
+    }
+  }
+
+  function trapFocus(e, container) {
+    const focusables = Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(function (node) {
+      return node.offsetParent !== null && !node.closest(".hidden");
+    });
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  function focusFirstInside(container) {
+    const target = container.querySelector('[autofocus], input:not([disabled]), button.modal-close, ' + FOCUSABLE_SELECTOR);
+    if (target && typeof target.focus === "function") {
+      setTimeout(function () {
+        try { target.focus(); } catch (err) {}
+      }, 30);
+    }
+  }
+
   function switchAuthTab(tabName) {
     const tabLogin = document.getElementById("tabLogin");
     const tabSignup = document.getElementById("tabSignup");
@@ -26,22 +71,46 @@ window.Modal = (function() {
     }
   }
 
+  function closeElement(el) {
+    if (!el) return;
+    el.classList.remove("open");
+    el.setAttribute("aria-hidden", "true");
+    if (el.id === "cartDrawer") {
+      const drawerOverlay = document.getElementById("drawerOverlay");
+      if (drawerOverlay) drawerOverlay.classList.remove("open");
+    }
+    const prev = lastFocusedMap.get(el.id);
+    if (prev && typeof prev.focus === "function" && document.body.contains(prev)) {
+      try { prev.focus(); } catch (err) {}
+      lastFocusedMap.delete(el.id);
+    }
+  }
+
   function initListeners() {
-    document.addEventListener("keydown", function(e) {
+    document.addEventListener("keydown", function (e) {
+      const openList = getOpenOverlays();
+      if (!openList.length) return;
+      const topOverlay = openList[openList.length - 1];
+
       if (e.key === "Escape") {
-        const openModals = document.querySelectorAll(".modal-overlay.open, .login-overlay.open");
-        openModals.forEach(function(modal) {
-          modal.classList.remove("open");
-        });
+        // Don't double-close if Command Palette handled Escape
+        const cmd = document.getElementById("lkCommandOverlay");
+        if (cmd && cmd.classList.contains("open")) return;
+        closeElement(topOverlay);
+        return;
+      }
+
+      if (e.key === "Tab") {
+        const dialogNode = topOverlay.querySelector(".modal, .login-shell") || topOverlay;
+        trapFocus(e, dialogNode);
       }
     });
 
-    document.addEventListener("click", function(e) {
+    document.addEventListener("click", function (e) {
       if (e.target.classList.contains("modal-overlay") || e.target.classList.contains("login-overlay")) {
-        e.target.classList.remove("open");
+        closeElement(e.target);
       }
 
-      // Handle data-tab tab switching clicks
       const tabBtn = e.target.closest("[data-tab]");
       if (tabBtn) {
         const tab = tabBtn.dataset.tab;
@@ -49,30 +118,24 @@ window.Modal = (function() {
           e.preventDefault();
           switchAuthTab(tab);
           const accountOverlay = document.getElementById("accountOverlay");
-          if (accountOverlay) accountOverlay.classList.add("open");
+          if (accountOverlay) window.Modal.open("accountOverlay");
         }
       }
 
-      // Handle Auth Gate Modal actions
       const gateSignup = e.target.closest("#authGateSignup");
       if (gateSignup) {
-        const gateOverlay = document.getElementById("authGateOverlay");
-        if (gateOverlay) gateOverlay.classList.remove("open");
+        window.Modal.close("authGateOverlay");
         switchAuthTab("signup");
-        const accountOverlay = document.getElementById("accountOverlay");
-        if (accountOverlay) accountOverlay.classList.add("open");
+        window.Modal.open("accountOverlay");
       }
 
       const gateLogin = e.target.closest("#authGateLogin");
       if (gateLogin) {
-        const gateOverlay = document.getElementById("authGateOverlay");
-        if (gateOverlay) gateOverlay.classList.remove("open");
+        window.Modal.close("authGateOverlay");
         switchAuthTab("login");
-        const accountOverlay = document.getElementById("accountOverlay");
-        if (accountOverlay) accountOverlay.classList.add("open");
+        window.Modal.open("accountOverlay");
       }
 
-      // Handle Email vs OTP login switching buttons inside modal
       const useEmail = e.target.closest("#useEmailBtn");
       if (useEmail) {
         const formOtp = document.getElementById("loginFormOtp");
@@ -89,16 +152,13 @@ window.Modal = (function() {
         if (formOtp) formOtp.classList.remove("hidden");
       }
 
-      // Handle Size Guide triggers globally across all pages
       const sizeGuideTrigger = e.target.closest(".size-guide-link, #pdpSizeGuideBtn, a[href*='size-guide']");
       if (sizeGuideTrigger) {
         e.preventDefault();
-        const modal = ensureSizeGuideModal();
-        modal.classList.add("open");
+        window.Modal.openSizeGuide();
       } else if (e.target.tagName === "A" && (e.target.textContent || "").trim().toLowerCase().includes("size guide")) {
         e.preventDefault();
-        const modal = ensureSizeGuideModal();
-        modal.classList.add("open");
+        window.Modal.openSizeGuide();
       }
     });
   }
@@ -123,7 +183,7 @@ window.Modal = (function() {
           <button class="icon-btn modal-close" id="sizeGuideClose" aria-label="Close Size Guide" style="position: absolute; top: 1em; right: 1em; z-index: 10;">&times;</button>
           <h3 style="font-family: var(--font-display); font-size: 1.3rem; margin-top: 0; margin-bottom: 0.8em; color: var(--ink);">Likshora Size Guide</h3>
           <div class="size-guide-img-wrap" style="max-height: 75vh; overflow-y: auto; width: 100%; text-align: center; -webkit-overflow-scrolling: touch;">
-            <img id="sizeGuideImg" src="${imgSrc}" alt="Likshora Size Guide — All measurements in inches" style="max-width: 100%; height: auto; object-fit: contain; border-radius: var(--radius-sm); display: block; margin: 0 auto;">
+            <img id="sizeGuideImg" src="${imgSrc}" alt="Likshora Size Guide — All measurements in inches" loading="lazy" decoding="async" style="max-width: 100%; height: auto; object-fit: contain; border-radius: var(--radius-sm); display: block; margin: 0 auto;">
           </div>
         </div>
       `;
@@ -131,15 +191,13 @@ window.Modal = (function() {
 
       const closeBtn = overlay.querySelector("#sizeGuideClose");
       if (closeBtn) {
-        closeBtn.addEventListener("click", function() {
-          overlay.classList.remove("open");
+        closeBtn.addEventListener("click", function () {
+          closeElement(overlay);
         });
       }
 
-      overlay.addEventListener("click", function(e) {
-        if (e.target === overlay) {
-          overlay.classList.remove("open");
-        }
+      overlay.addEventListener("click", function (e) {
+        if (e.target === overlay) closeElement(overlay);
       });
     } else {
       const img = overlay.querySelector("#sizeGuideImg");
@@ -156,33 +214,32 @@ window.Modal = (function() {
   }
 
   return {
-    open: function(overlayId) {
+    open: function (overlayId) {
       if (overlayId === "sizeGuideOverlay") {
         const modal = ensureSizeGuideModal();
+        lastFocusedMap.set(modal.id, document.activeElement);
         modal.classList.add("open");
+        applyDialogA11y(modal);
+        focusFirstInside(modal);
         return;
       }
       const overlay = document.getElementById(overlayId);
       if (overlay) {
+        if (overlay.id) lastFocusedMap.set(overlay.id, document.activeElement);
         overlay.classList.add("open");
+        applyDialogA11y(overlay);
+        focusFirstInside(overlay);
       }
     },
-    close: function(overlayId) {
-      const overlay = document.getElementById(overlayId);
-      if (overlay) {
-        overlay.classList.remove("open");
-      }
+    close: function (overlayId) {
+      closeElement(document.getElementById(overlayId));
     },
-    closeAll: function() {
-      const openModals = document.querySelectorAll(".modal-overlay.open, .login-overlay.open");
-      openModals.forEach(function(modal) {
-        modal.classList.remove("open");
-      });
+    closeAll: function () {
+      getOpenOverlays().forEach(closeElement);
     },
     switchAuthTab: switchAuthTab,
-    openSizeGuide: function() {
-      const modal = ensureSizeGuideModal();
-      modal.classList.add("open");
+    openSizeGuide: function () {
+      this.open("sizeGuideOverlay");
     }
   };
 })();

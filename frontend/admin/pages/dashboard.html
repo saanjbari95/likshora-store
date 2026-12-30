@@ -14,15 +14,23 @@
 <link rel="stylesheet" href="../../css/responsive.css">
 <link rel="stylesheet" href="../../css/admin.css">
 
-  <!-- Anti-FOUC Blocking Auth Guard -->
+  <!-- Anti-FOUC Blocking Auth Guard (Server role verified by guard.js via /auth/me) -->
   <script>
-    if (window.location.pathname.includes("/admin") && !window.location.pathname.includes("login")) {
-      const session = localStorage.getItem("rv_admin_session");
-      const token = localStorage.getItem("rv_access_token");
-      if (!session || session === "null" || !token || token === "null") {
-        window.location.replace("/admin/pages/login.html");
+    (function() {
+      try {
+        var rawToken = localStorage.getItem("rv_access_token");
+        var rawUser = localStorage.getItem("rv_current_user");
+        var token = rawToken && rawToken !== "null" && rawToken !== "undefined" ? rawToken : null;
+        var user = rawUser && rawUser !== "null" ? JSON.parse(rawUser) : null;
+        if (!token) {
+          window.location.replace("../../pages/auth/login.html");
+        } else if (user && String(user.role || "").toLowerCase() !== "admin") {
+          window.location.replace("../../index.html");
+        }
+      } catch (e) {
+        window.location.replace("../../pages/auth/login.html");
       }
-    }
+    })();
   </script>
 </head>
 <body>
@@ -47,7 +55,6 @@
         <li class="admin-nav-item"><a href="orders.html"><span>📦</span> Orders &amp; Fulfillment</a></li>
         <li class="admin-nav-item"><a href="customers.html"><span>👥</span> Customer Records</a></li>
         <li class="admin-nav-item"><a href="website-content.html"><span>🌐</span> Website Content</a></li>
-        <li class="admin-nav-item"><a href="settings.html"><span>⚙️</span> Portal Settings</a></li>
       </ul>
     </div>
 
@@ -96,18 +103,118 @@
         <div class="admin-metric-card">
           <span class="metric-label">Total Orders</span>
           <span class="metric-value" id="metricTotalOrders">0</span>
-          <span class="metric-change" id="metricOrdersChange"></span>
+          <span class="metric-change" id="dashOrdersSubStats"></span>
         </div>
         <div class="admin-metric-card">
           <span class="metric-label">Total Customers</span>
           <span class="metric-value" id="metricTotalCustomers">0</span>
-          <span class="metric-change" id="metricCustomersChange"></span>
+          <span class="metric-change" id="dashCustomersSubStats"></span>
         </div>
         <div class="admin-metric-card">
           <span class="metric-label">Active Products</span>
           <span class="metric-value" id="metricTotalProducts">0</span>
           <span class="metric-change" id="metricProductsChange"></span>
         </div>
+      </div>
+
+      <!-- Stock Orders Analytics Graph -->
+      <section class="admin-card orders-analytics-card" id="stockOrdersAnalyticsCard" aria-labelledby="ordersAnalyticsHeading">
+        <div class="orders-analytics-head">
+          <div class="orders-analytics-title-group">
+            <h3 class="admin-card-title" id="ordersAnalyticsHeading">Stock Orders Overview</h3>
+            <div class="orders-analytics-summary">
+              <span class="orders-analytics-total-num" id="ordersChartTotal">—</span>
+              <span class="orders-analytics-total-label" id="ordersChartTotalLabel">orders in selected period</span>
+              <span class="orders-granularity-badge" id="ordersChartGranularity" aria-live="polite">Days</span>
+            </div>
+          </div>
+
+          <div class="orders-analytics-controls">
+            <div class="orders-range-pills" role="group" aria-label="Order date range">
+              <button type="button" class="orders-range-btn" data-range="today">Today</button>
+              <button type="button" class="orders-range-btn" data-range="7d">7 Days</button>
+              <button type="button" class="orders-range-btn active" data-range="30d">30 Days</button>
+              <button type="button" class="orders-range-btn" data-range="3m">3 Months</button>
+              <button type="button" class="orders-range-btn" data-range="1y">1 Year</button>
+              <button type="button" class="orders-range-btn" data-range="all">All Time</button>
+            </div>
+
+            <div class="orders-zoom-controls" role="group" aria-label="Graph zoom controls">
+              <button type="button" class="orders-zoom-btn" id="ordersZoomOutBtn" aria-label="Zoom out to broader time period" title="Zoom out (−)">−</button>
+              <button type="button" class="orders-zoom-btn orders-zoom-reset-btn" id="ordersZoomResetBtn" aria-label="Reset zoom" title="Reset zoom">Reset</button>
+              <button type="button" class="orders-zoom-btn" id="ordersZoomInBtn" aria-label="Zoom in to finer time period" title="Zoom in (+)">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="orders-chart-shell" id="ordersChartShell">
+          <!-- Loading State -->
+          <div class="orders-chart-state" id="ordersChartLoading" role="status" aria-live="polite">
+            <span class="orders-chart-spinner" aria-hidden="true"></span>
+            <span>Loading real order analytics…</span>
+          </div>
+
+          <!-- Error State -->
+          <div class="orders-chart-state orders-chart-error hidden" id="ordersChartError" role="alert">
+            <span class="orders-state-title">Unable to load order analytics</span>
+            <p class="orders-state-sub" id="ordersChartErrorMsg">Could not retrieve orders from the server.</p>
+            <button type="button" class="btn-admin-secondary" id="ordersChartRetryBtn">Retry</button>
+          </div>
+
+          <!-- Empty State -->
+          <div class="orders-chart-state orders-chart-empty hidden" id="ordersChartEmpty">
+            <span class="orders-state-title">No stock orders in this period</span>
+            <p class="orders-state-sub" id="ordersChartEmptyMsg">Real order counts will appear here automatically once orders are placed.</p>
+          </div>
+
+          <!-- Scrollable Interactive SVG Chart Viewport -->
+          <div class="orders-chart-scroll-wrap hidden" id="ordersChartScrollWrap" tabindex="0" aria-label="Scrollable stock orders line chart">
+            <div class="orders-chart-stage" id="ordersChartStage"></div>
+          </div>
+
+          <!-- Floating Hover / Tap Tooltip -->
+          <div class="orders-chart-tooltip hidden" id="ordersChartTooltip" role="tooltip"></div>
+        </div>
+
+        <div class="orders-analytics-foot">
+          <span class="orders-foot-hint" id="ordersChartHint">Use + / − to switch between Years, Months, Weeks, Days, and Hours. Hover or tap points for exact counts.</span>
+          <span class="orders-foot-updated" id="ordersChartUpdated"></span>
+        </div>
+      </section>
+
+      <!-- Live Supabase Operational Insights -->
+      <div class="dashboard-layout-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:1.25em; margin-top:1.5em;">
+        <section class="admin-card" aria-labelledby="dashLowStockTitle" style="margin-bottom:0;">
+          <div class="admin-card-head">
+            <h3 class="admin-card-title" id="dashLowStockTitle">Low Stock Alerts</h3>
+            <a href="inventory.html" style="font-size:.82rem; font-weight:600; color:var(--admin-gold); text-decoration:none;">Manage &rarr;</a>
+          </div>
+          <div id="dashLowStockList" style="font-size:.88rem; color:var(--admin-ink-soft);">Loading inventory…</div>
+        </section>
+
+        <section class="admin-card" aria-labelledby="dashBestSellingTitle" style="margin-bottom:0;">
+          <div class="admin-card-head">
+            <h3 class="admin-card-title" id="dashBestSellingTitle">Best-Selling Products</h3>
+            <a href="products.html" style="font-size:.82rem; font-weight:600; color:var(--admin-gold); text-decoration:none;">Catalog &rarr;</a>
+          </div>
+          <div id="dashBestSellingList" style="font-size:.88rem; color:var(--admin-ink-soft);">Loading sales…</div>
+        </section>
+
+        <section class="admin-card" aria-labelledby="dashPaymentBreakdownTitle" style="margin-bottom:0;">
+          <div class="admin-card-head">
+            <h3 class="admin-card-title" id="dashPaymentBreakdownTitle">Payment Method Breakdown</h3>
+            <a href="orders.html" style="font-size:.82rem; font-weight:600; color:var(--admin-gold); text-decoration:none;">Orders &rarr;</a>
+          </div>
+          <div id="dashPaymentBreakdown" style="font-size:.88rem; color:var(--admin-ink-soft);">Loading payments…</div>
+        </section>
+
+        <section class="admin-card" aria-labelledby="dashActivityTitle" style="margin-bottom:0;">
+          <div class="admin-card-head">
+            <h3 class="admin-card-title" id="dashActivityTitle">Recent Customer Activity</h3>
+            <a href="customers.html" style="font-size:.82rem; font-weight:600; color:var(--admin-gold); text-decoration:none;">Customers &rarr;</a>
+          </div>
+          <div id="dashActivityList" style="font-size:.88rem; color:var(--admin-ink-soft);">Loading activity…</div>
+        </section>
       </div>
     </main>
 
@@ -148,7 +255,7 @@
 <script src="../../js/api/admin-api.js"></script>
 
 <!-- Admin Controllers -->
-<script src="../../js/admin/login.js"></script>
+<script src="../../js/admin/guard.js"></script>
 <script src="../../js/admin/dashboard.js"></script>
 <script>
 document.addEventListener("DOMContentLoaded", function() {

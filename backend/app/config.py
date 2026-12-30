@@ -21,30 +21,33 @@ def normalize_database_url(url: str | None) -> str:
 
 
 def parse_cors_origins(origins_str: str | None) -> list:
-    """Parse comma-separated CORS origins string or return default allowed origins/patterns.
-    Uses regex matching to avoid raw wildcard '*' conflicts when supports_credentials=True.
+    """Parse comma-separated CORS origins string or return strict allowlisted origins.
+    Never allows 'null' or wildcard '*' origins with credentials.
     """
     default_origins = [
-        "https://likshora.com", "https://www.likshora.com",
-        re.compile(r"https://.*\.vercel\.app"),
-        re.compile(r"https://.*\.onrender\.com"),
-        re.compile(r"https://.*\.likshora\.com"),
-        "null"
+        "https://likshora.com",
+        "https://www.likshora.com",
+        re.compile(r"^https://[a-z0-9-]+\.likshora\.com$"),
+        "https://likshora.vercel.app",
+        "https://likshora-store.vercel.app",
+        "https://likshora-store.onrender.com",
     ]
     if not origins_str:
         return default_origins
     origins = list(default_origins)
     for origin in origins_str.split(","):
-        o = origin.strip()
-        if not o:
+        o = origin.strip().rstrip("/")
+        if not o or o == "*" or o.lower() == "null":
             continue
-        if o == "*":
-            origins.append(re.compile(r"https?://.*"))
-        elif "*" in o:
-            pattern = "^" + re.escape(o).replace(r"\*", ".*") + "$"
-            origins.append(re.compile(pattern))
-        elif o not in origins:
-            origins.append(o)
+        if "*" in o:
+            # Restrict wildcard patterns to explicit subdomains only (must include a dot after scheme)
+            if re.match(r"^https://\*\.[a-z0-9-]+\.[a-z]{2,}$", o, re.IGNORECASE):
+                pattern = "^" + re.escape(o).replace(r"\*", "[a-z0-9-]+") + "$"
+                origins.append(re.compile(pattern, re.IGNORECASE))
+            continue
+        if o.startswith("https://") or o.startswith("http://localhost:") or o.startswith("http://127.0.0.1:"):
+            if o not in origins:
+                origins.append(o)
     return origins
 
 
@@ -55,6 +58,9 @@ class Config:
     FLASK_ENV = os.environ.get("FLASK_ENV", "development")
     DEBUG = False
     TESTING = False
+
+    # Enforce hard request body limit (55MB to allow up to 50MB video uploads)
+    MAX_CONTENT_LENGTH = 55 * 1024 * 1024
 
     # Database Configuration
     DATABASE_URL = os.environ.get("DATABASE_URL")
@@ -69,11 +75,11 @@ class Config:
         },
     }
 
-    # Supabase Platform Credentials
+    # Supabase Platform Credentials (SSL verification enabled by default)
     SUPABASE_URL = os.environ.get("SUPABASE_URL")
     SUPABASE_ANON_KEY = os.environ.get("SUPABASE_ANON_KEY")
     SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
-    SUPABASE_VERIFY_SSL = os.environ.get("SUPABASE_VERIFY_SSL", "false").lower() in ("true", "1", "yes")
+    SUPABASE_VERIFY_SSL = os.environ.get("SUPABASE_VERIFY_SSL", "true").lower() in ("true", "1", "yes")
 
     # CORS Configuration
     CORS_ORIGINS = parse_cors_origins(os.environ.get("CORS_ORIGINS"))

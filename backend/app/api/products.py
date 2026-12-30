@@ -36,6 +36,7 @@ def serialize_product(product: Product, include_details: bool = True) -> dict:
         "stock_quantity": product.stock_quantity,
         "stock": product.stock_quantity,
         "in_stock": product.stock_quantity > 0,
+        "weight": float(product.weight) if getattr(product, "weight", None) is not None else 0.5,
         "tagline": getattr(product, "tagline", None),
         "tags": getattr(product, "tags", None),
         "is_active": product.is_active,
@@ -52,6 +53,7 @@ def serialize_product(product: Product, include_details: bool = True) -> dict:
         } if product.category else None,
         "created_at": product.created_at.isoformat() if product.created_at else None,
         "updated_at": product.updated_at.isoformat() if product.updated_at else None,
+        "version": int(getattr(product, "version", 1) or 1),
     }
 
     if include_details:
@@ -91,20 +93,9 @@ def seed_catalog_if_empty():
             db.session.add(c)
         db.session.commit()
 
-    target_names = {
-        "Cream/White Paisley Tie-Up Kurti",
-        "Brown Floral Printed Sleeveless Kurti",
-        "Riva Sleeveless Kurti",
-        "Meher Bell Sleeve Kurti",
-        "Maroon Paisley Printed Kurti",
-    }
-    existing = Product.query.all()
-    existing_names = {p.name for p in existing}
-    if not existing or len(existing) != 5 or existing_names != target_names:
-        ProductImage.query.delete()
-        Product.query.delete()
-        db.session.commit()
-
+    # SAFETY: Never delete or overwrite existing catalog products/images!
+    # Seed defaults ONLY when the products table is completely empty.
+    if Product.query.first() is None:
         cat_map = {c.slug: c.id for c in Category.query.all()}
         default_cat_id = cat_map.get("neer") or (list(cat_map.values())[0] if cat_map else None)
 
@@ -246,6 +237,10 @@ def get_products():
     query = Product.query.options(joinedload(Product.category), selectinload(Product.images))
 
     include_inactive = request.args.get("include_inactive", "").lower() == "true"
+    if include_inactive:
+        opt_user = get_authenticated_user_optional()
+        if not opt_user or opt_user.role != "admin":
+            include_inactive = False
     if not include_inactive:
         query = query.filter(Product.is_active == True)  # noqa: E712
 
@@ -267,8 +262,8 @@ def get_products():
             raise APIException(f"Category '{category_param}' not found", status_code=404, code="CATEGORY_NOT_FOUND")
         query = query.filter(Product.category_id == cat.id)
 
-    # Search filter (name, description, SKU)
-    search_term = request.args.get("search", "").strip()
+    # Search filter (name, description, SKU) with length cap
+    search_term = request.args.get("search", "").strip()[:120]
     if search_term:
         pattern = f"%{search_term}%"
         query = query.filter(
@@ -374,8 +369,13 @@ def get_product_detail(product_identifier):
     else:
         product = query.filter(Product.slug == product_identifier).first()
 
-    if not product or not product.is_active:
+    if not product:
         raise APIException("Product not found", status_code=404, code="PRODUCT_NOT_FOUND")
+
+    if not product.is_active:
+        user = get_authenticated_user_optional()
+        if not user or user.role != "admin":
+            raise APIException("Product not found", status_code=404, code="PRODUCT_NOT_FOUND")
 
     return jsonify({
         "success": True,
@@ -443,6 +443,15 @@ def create_product():
     if Product.query.filter_by(slug=slug).first():
         raise APIException("Product slug already exists", status_code=409, code="SLUG_EXISTS")
 
+    weight_val = 0.500
+    if data.get("weight") is not None and str(data.get("weight")).strip() != "":
+        try:
+            weight_val = float(data.get("weight"))
+            if weight_val < 0:
+                raise ValueError()
+        except (ValueError, TypeError):
+            raise APIException("weight must be a non-negative number", status_code=400, code="INVALID_WEIGHT")
+
     is_active = bool(data.get("is_active", True))
     if "status" in data:
         is_active = data["status"] != "Draft" and data["status"] != "Inactive"
@@ -454,6 +463,7 @@ def create_product():
         price=price,
         compare_at_price=compare_at_price,
         stock_quantity=stock_quantity,
+        weight=weight_val,
         category_id=category_id,
         description=data.get("description"),
         tagline=data.get("tagline"),
@@ -511,6 +521,22 @@ def update_product(product_id):
         raise APIException("Product not found", status_code=404, code="PRODUCT_NOT_FOUND")
 
     data = request.get_json() or {}
+
+    # Optimistic concurrency control: reject stale edits if caller supplies expected version
+    expected_version = data.get("expected_version", data.get("version"))
+    if expected_version is not None:
+        try:
+            exp_v = int(expected_version)
+        except (ValueError, TypeError):
+            raise APIException("version must be an integer", status_code=400, code="INVALID_VERSION")
+        cur_v = int(getattr(product, "version", 1) or 1)
+        if exp_v != cur_v:
+            raise APIException(
+                "This product was modified by another administrator. Please reload the latest version before saving.",
+                status_code=409,
+                code="VERSION_CONFLICT",
+                payload={"current_version": cur_v},
+            )
 
     if "name" in data:
         name = (data["name"] or "").strip()
@@ -583,6 +609,15 @@ def update_product(product_id):
     if "description" in data:
         product.description = data["description"]
 
+    if "weight" in data and data["weight"] is not None and str(data["weight"]).strip() != "":
+        try:
+            weight_val = float(data["weight"])
+            if weight_val < 0:
+                raise ValueError()
+            product.weight = weight_val
+        except (ValueError, TypeError):
+            raise APIException("weight must be a non-negative number", status_code=400, code="INVALID_WEIGHT")
+
     if "tagline" in data:
         product.tagline = data["tagline"]
 
@@ -639,6 +674,7 @@ def update_product(product_id):
         else:
             db.session.add(ProductImage(product_id=product_id, image_url=clean_primary, is_primary=True, display_order=0))
 
+    product.version = int(getattr(product, "version", 1) or 1) + 1
     db.session.commit()
 
     return jsonify({
@@ -675,6 +711,21 @@ def update_product_stock(product_id):
         raise APIException("Product not found", status_code=404, code="PRODUCT_NOT_FOUND")
 
     data = request.get_json() or {}
+    expected_version = data.get("expected_version", data.get("version"))
+    if expected_version is not None:
+        try:
+            exp_v = int(expected_version)
+        except (ValueError, TypeError):
+            raise APIException("version must be an integer", status_code=400, code="INVALID_VERSION")
+        cur_v = int(getattr(product, "version", 1) or 1)
+        if exp_v != cur_v:
+            raise APIException(
+                "Inventory was modified by another administrator. Please reload before updating stock.",
+                status_code=409,
+                code="VERSION_CONFLICT",
+                payload={"current_version": cur_v},
+            )
+
     stock_val = data.get("stock_quantity") if "stock_quantity" in data else data.get("stock")
     if stock_val is None:
         raise APIException("stock_quantity or stock is required", status_code=400, code="VALIDATION_ERROR")
@@ -687,6 +738,7 @@ def update_product_stock(product_id):
         raise APIException("stock_quantity must be a non-negative integer", status_code=400, code="INVALID_STOCK")
 
     product.stock_quantity = new_stock
+    product.version = int(getattr(product, "version", 1) or 1) + 1
     db.session.commit()
 
     return jsonify({
@@ -697,6 +749,7 @@ def update_product_stock(product_id):
             "sku": product.sku,
             "stock_quantity": product.stock_quantity,
             "in_stock": product.stock_quantity > 0,
+            "version": product.version,
         }
     }), 200
 

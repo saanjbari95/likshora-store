@@ -16,15 +16,23 @@
 <link rel="stylesheet" href="../../css/products.css">
 <link rel="stylesheet" href="../../css/admin.css">
 
-  <!-- Anti-FOUC Blocking Auth Guard -->
+  <!-- Anti-FOUC Blocking Auth Guard (Server role verified by guard.js via /auth/me) -->
   <script>
-    if (window.location.pathname.includes("/admin") && !window.location.pathname.includes("login")) {
-      const session = localStorage.getItem("rv_admin_session");
-      const token = localStorage.getItem("rv_access_token");
-      if (!session || session === "null" || !token || token === "null") {
-        window.location.replace("/admin/pages/login.html");
+    (function() {
+      try {
+        var rawToken = localStorage.getItem("rv_access_token");
+        var rawUser = localStorage.getItem("rv_current_user");
+        var token = rawToken && rawToken !== "null" && rawToken !== "undefined" ? rawToken : null;
+        var user = rawUser && rawUser !== "null" ? JSON.parse(rawUser) : null;
+        if (!token) {
+          window.location.replace("../../pages/auth/login.html");
+        } else if (user && String(user.role || "").toLowerCase() !== "admin") {
+          window.location.replace("../../index.html");
+        }
+      } catch (e) {
+        window.location.replace("../../pages/auth/login.html");
       }
-    }
+    })();
   </script>
 </head>
 <body>
@@ -32,7 +40,7 @@
 <div class="admin-app-shell">
 
   <!-- REUSABLE SIDEBAR COMPONENT -->
-  <aside class="admin-sidebar">
+  <aside class="admin-sidebar" id="adminSidebar">
     <div>
       <div class="admin-brand">
         <img src="../../assets/images/website/logo-icon.png" alt="Likshora Icon" style="width: 36px; height: 36px; border-radius: 8px; object-fit: cover;">
@@ -49,7 +57,6 @@
         <li class="admin-nav-item"><a href="orders.html"><span>📦</span> Orders &amp; Fulfillment</a></li>
         <li class="admin-nav-item"><a href="customers.html"><span>👥</span> Customer Records</a></li>
         <li class="admin-nav-item"><a href="website-content.html"><span>🌐</span> Website Content</a></li>
-        <li class="admin-nav-item"><a href="settings.html"><span>⚙️</span> Portal Settings</a></li>
       </ul>
     </div>
 
@@ -61,134 +68,190 @@
   </aside>
 
   <!-- MAIN RIGHT CONTAINER -->
-  <div style="display:flex; flex-direction:column; min-width:0;">
+  <div style="display:flex; flex-direction:column; min-width:0; width:100%;">
 
-    <!-- REUSABLE HEADER COMPONENT -->
-    <header class="admin-header">
+    <!-- COMPACT HEADER BAR -->
+    <header class="admin-header" style="height:60px;">
       <div class="admin-header-left">
+        <button type="button" class="admin-menu-toggle" id="adminMenuToggle" aria-label="Toggle Sidebar Menu">
+          <span></span><span></span><span></span>
+        </button>
         <h2 class="admin-header-title" id="formPageTitle">Add New Product</h2>
       </div>
 
       <div class="admin-header-right">
-        <a href="products.html" class="btn-admin-secondary" style="text-decoration:none;">&larr; Back to Catalog</a>
+        <a href="products.html" class="btn-admin-secondary prod-btn-compact">&larr; Back to Catalog</a>
       </div>
     </header>
 
-    <!-- MAIN CONTENT AREA -->
-    <main class="admin-main-content">
+    <!-- MAIN COMPACT WORKSPACE -->
+    <main class="admin-main-content" style="padding:1.25em 1.5em;">
+      <div class="prod-form-wrap">
+        <form id="productForm" novalidate>
+          <div class="prod-form-grid">
 
-      <div class="admin-card" style="max-width:860px; margin:0 auto;">
-        <div class="admin-card-head">
-          <h3 class="admin-card-title">Product Details &amp; Pricing</h3>
-          <span class="status-pill pending">Draft Mode</span>
-        </div>
+            <!-- LEFT COLUMN: Core Information, Pricing & Inventory -->
+            <div class="prod-form-col">
 
-        <!-- EMBEDDED REUSABLE PRODUCT FORM COMPONENT -->
-        <form id="productForm" class="auth-form" style="display:flex; flex-direction:column; gap:1.4em;">
-          
-          <div class="form-grid-2">
-            <label class="auth-label">Product Title / Name
-              <input type="text" id="prodName" class="auth-input" required placeholder="e.g. Rust Bell-Sleeve Printed Kurti">
-            </label>
+              <section class="prod-section-card">
+                <div class="prod-section-head">
+                  <h3 class="prod-section-title">
+                    <svg viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+                    Product Information
+                  </h3>
+                  <span class="status-pill pending" id="formModeBadge">New Product</span>
+                </div>
 
-            <label class="auth-label">SKU (Stock Keeping Unit)
-              <input type="text" id="prodSKU" class="auth-input" required placeholder="e.g. AK01-RUST" style="text-transform:uppercase;">
-            </label>
-          </div>
+                <div class="prod-field-stack">
+                  <div class="prod-field-row-2">
+                    <label class="prod-field" for="prodName">Product Name <span class="req">*</span>
+                      <input type="text" id="prodName" class="prod-input" required placeholder="e.g. Rust Bell-Sleeve Printed Kurti">
+                    </label>
+                    <label class="prod-field" for="prodSKU">SKU / Product Code <span class="req">*</span>
+                      <input type="text" id="prodSKU" class="prod-input" required placeholder="e.g. LK-KURTI-01" style="text-transform:uppercase;">
+                    </label>
+                  </div>
 
-          <div class="form-grid-2">
-            <label class="auth-label">Category
-              <select id="prodCategory" class="auth-input">
-                <option value="neer">Neer</option>
-                <option value="noor">Noor</option>
-                <option value="preet">Preet</option>
-                <option value="reet">Reet</option>
-                <option value="vanya">Vanya</option>
-              </select>
-            </label>
+                  <div class="prod-field-row-2">
+                    <label class="prod-field" for="prodCategory">Category
+                      <select id="prodCategory" class="prod-input">
+                        <option value="neer">Neer</option>
+                        <option value="noor">Noor</option>
+                        <option value="preet">Preet</option>
+                        <option value="reet">Reet</option>
+                        <option value="vanya">Vanya</option>
+                      </select>
+                    </label>
+                    <label class="prod-field" for="prodStatus">Product Status
+                      <select id="prodStatus" class="prod-input">
+                        <option value="Active">Active (Visible in Store)</option>
+                        <option value="Draft">Draft (Hidden)</option>
+                        <option value="Inactive">Inactive (Hidden)</option>
+                        <option value="Out of Stock">Out of Stock</option>
+                      </select>
+                    </label>
+                  </div>
 
-            <label class="auth-label">Product Status
-              <select id="prodStatus" class="auth-input">
-                <option value="Active">Active (Visible in Store)</option>
-                <option value="Draft">Draft (Hidden)</option>
-                <option value="Out of Stock">Out of Stock</option>
-              </select>
-            </label>
-          </div>
+                  <label class="prod-field" for="prodDescription">Product Description
+                    <textarea id="prodDescription" class="prod-input" rows="3" placeholder="Fabric composition, fit, neckline, sleeves, and occasion details…"></textarea>
+                  </label>
+                </div>
+              </section>
 
-          <div class="form-grid-2">
-            <label class="auth-label">Selling Price (₹)
-              <input type="number" id="prodPrice" class="auth-input" required min="0" placeholder="e.g. 2299">
-            </label>
+              <section class="prod-section-card">
+                <div class="prod-section-head">
+                  <h3 class="prod-section-title">
+                    <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                    Pricing &amp; Inventory
+                  </h3>
+                  <span class="prod-stock-badge out-stock" id="prodStockStatusBadge">Out of Stock</span>
+                </div>
 
-            <label class="auth-label">List Price / MRP (₹)
-              <input type="number" id="prodWasPrice" class="auth-input" min="0" placeholder="e.g. 2799 (Leave blank if no discount)">
-            </label>
-          </div>
+                <div class="prod-field-row-3">
+                  <label class="prod-field" for="prodPrice">Sale / Selling Price (₹) <span class="req">*</span>
+                    <input type="number" id="prodPrice" class="prod-input" required min="0" step="0.01" placeholder="e.g. 899">
+                  </label>
+                  <label class="prod-field" for="prodWasPrice">Regular Price / MRP (₹)
+                    <input type="number" id="prodWasPrice" class="prod-input" min="0" step="0.01" placeholder="e.g. 1299">
+                  </label>
+                  <label class="prod-field" for="prodStock">Stock Quantity <span class="req">*</span>
+                    <input type="number" id="prodStock" class="prod-input" required min="0" step="1" placeholder="e.g. 25">
+                  </label>
+                </div>
+              </section>
 
-          <div class="form-grid-2">
-            <label class="auth-label">Stock Quantity
-              <input type="number" id="prodStock" class="auth-input" required min="0" placeholder="e.g. 15">
-            </label>
-          </div>
-
-          <!-- MULTIPLE PRODUCT IMAGE URL MANAGER -->
-          <div class="admin-image-section">
-            <div class="admin-image-section-header">
-              <div>
-                <h4 class="admin-image-section-title">Product Images &amp; Image URLs</h4>
-                <p style="margin:2px 0 0 0; font-size:.78rem; color:var(--admin-ink-soft);">Browse an image file directly from your computer or enter a web URL / asset path.</p>
-              </div>
             </div>
 
-            <div id="productImageList" class="admin-image-list">
-              <!-- Dynamic Image URL cards will be populated by products.js -->
+            <!-- RIGHT COLUMN: Direct Device Image Upload & Expandable Details -->
+            <div class="prod-form-col">
+
+              <section class="prod-section-card">
+                <div class="prod-section-head">
+                  <h3 class="prod-section-title">
+                    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                    Product Images <span class="req">*</span>
+                  </h3>
+                  <span class="prod-upload-meta" id="productImageCount">0 images</span>
+                </div>
+
+                <div class="prod-upload-toolbar">
+                  <button type="button" id="uploadImageTriggerBtn" class="prod-upload-btn">
+                    <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                    Upload Image
+                  </button>
+                  <span class="prod-upload-meta">JPG, JPEG, PNG, WEBP · Max 5MB</span>
+                  <input type="file" id="productImageFileInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple hidden>
+                  <input type="file" id="productImageReplaceInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden>
+                </div>
+
+                <div class="prod-gallery-zone" id="productGalleryDropZone">
+                  <div id="productImageList">
+                    <!-- Dynamic compact image preview grid injected by products.js -->
+                  </div>
+                </div>
+              </section>
+
+              <details class="prod-details-accordion" id="additionalDetailsAccordion">
+                <summary>Variants &amp; Additional Details</summary>
+                <div class="prod-details-body">
+                  <div class="prod-field-row-2">
+                    <label class="prod-field" for="prodWeight">Weight (KG)
+                      <input type="number" id="prodWeight" class="prod-input" min="0" step="0.01" value="0.50" placeholder="0.50">
+                    </label>
+                    <label class="prod-field" for="prodTagline">Short Tagline
+                      <input type="text" id="prodTagline" class="prod-input" maxlength="255" placeholder="e.g. Everyday Cotton Edit">
+                    </label>
+                  </div>
+
+                  <label class="prod-field" for="prodTags">Product Tags
+                    <input type="text" id="prodTags" class="prod-input" maxlength="255" placeholder="Cotton, Floral, Festive, Kurti">
+                  </label>
+
+                  <div class="prod-toggle-row">
+                    <label class="prod-toggle-label">
+                      <input type="checkbox" id="prodFeatured"> Featured Product
+                    </label>
+                    <label class="prod-toggle-label">
+                      <input type="checkbox" id="prodTrending"> Trending Now
+                    </label>
+                  </div>
+
+                  <div class="prod-field">
+                    <span>Available Size Variants</span>
+                    <div class="prod-size-row">
+                      <label class="prod-size-chip"><input type="checkbox" name="prodSizes" value="S" checked> S</label>
+                      <label class="prod-size-chip"><input type="checkbox" name="prodSizes" value="M" checked> M</label>
+                      <label class="prod-size-chip"><input type="checkbox" name="prodSizes" value="L" checked> L</label>
+                      <label class="prod-size-chip"><input type="checkbox" name="prodSizes" value="XL" checked> XL</label>
+                      <label class="prod-size-chip"><input type="checkbox" name="prodSizes" value="XXL" checked> XXL</label>
+                    </div>
+                  </div>
+                </div>
+              </details>
+
             </div>
-
-            <button type="button" id="addImageUrlBtn" class="btn-add-image-url">
-              <span>➕</span> Add Another Image URL
-            </button>
           </div>
 
-          <label class="auth-label">Product Description
-            <textarea id="prodDescription" class="auth-input" rows="4" placeholder="Describe the fabric composition, sleeve fit, occasion suitability..." style="font-family:var(--font-body);"></textarea>
-          </label>
-
-          <!-- Size Variants Selection Pills -->
-          <div style="display:flex; flex-direction:column; gap:.5em;">
-            <span class="auth-label">Available Size Variants</span>
-            <div style="display:flex; gap:.6em; flex-wrap:wrap;">
-              <label class="size-pill selected" style="cursor:pointer;">
-                <input type="checkbox" name="prodSizes" value="S" checked style="margin-right:4px;"> S
-              </label>
-              <label class="size-pill selected" style="cursor:pointer;">
-                <input type="checkbox" name="prodSizes" value="M" checked style="margin-right:4px;"> M
-              </label>
-              <label class="size-pill selected" style="cursor:pointer;">
-                <input type="checkbox" name="prodSizes" value="L" checked style="margin-right:4px;"> L
-              </label>
-              <label class="size-pill selected" style="cursor:pointer;">
-                <input type="checkbox" name="prodSizes" value="XL" checked style="margin-right:4px;"> XL
-              </label>
-              <label class="size-pill selected" style="cursor:pointer;">
-                <input type="checkbox" name="prodSizes" value="XXL" checked style="margin-right:4px;"> XXL
-              </label>
+          <!-- COMPACT ACTION BAR -->
+          <div class="prod-action-bar">
+            <div class="prod-action-group">
+              <button type="submit" class="btn-admin-primary prod-btn-compact" id="saveProductFormBtn">Save Product</button>
+              <button type="button" class="btn-admin-secondary prod-btn-compact" id="saveDraftBtn">Save as Draft</button>
+            </div>
+            <div class="prod-action-group">
+              <button type="button" class="btn-admin-secondary prod-btn-compact" id="resetProductFormBtn">Reset / Clear Form</button>
+              <a href="products.html" class="btn-admin-secondary prod-btn-compact">Cancel</a>
             </div>
           </div>
-
-          <div style="display:flex; gap:1em; margin-top:1em;">
-            <button type="submit" class="btn-admin-primary" style="height:46px; font-size:.9rem;" id="saveProductFormBtn">Save Product &rarr;</button>
-            <a href="products.html" class="btn-admin-secondary" style="height:46px; display:inline-flex; align-items:center; text-decoration:none;">Cancel</a>
-          </div>
-
         </form>
       </div>
-
     </main>
 
   </div>
 
 </div>
+
+<div class="admin-sidebar-overlay" id="adminSidebarOverlay"></div>
 
 <!-- Modular Relative JavaScript Resources -->
 <script src="../../js/config.js"></script>
@@ -198,9 +261,12 @@
 <script src="../../js/utils/helpers.js"></script>
 <script src="../../js/components/toast.js"></script>
 
+<!-- API Modules -->
+<script src="../../js/api/api.js"></script>
+<script src="../../js/api/admin-api.js"></script>
+
 <!-- Admin Controllers -->
-<script src="../../js/admin/login.js"></script>
+<script src="../../js/admin/guard.js"></script>
 <script src="../../js/admin/products.js"></script>
 </body>
 </html>
-

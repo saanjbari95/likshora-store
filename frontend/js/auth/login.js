@@ -123,6 +123,8 @@
           if (noticeContainer) noticeContainer.remove();
 
           const user = (res.data && res.data.user) ? res.data.user : {};
+          const userRole = String(user.role || "customer").toLowerCase();
+          const isAdminUser = userRole === "admin";
 
           function recordCustomerLogin(u) {
             const LOGINS_KEY = "rv_customer_logins";
@@ -148,8 +150,37 @@
           if (window.StorageUtils) {
             window.StorageUtils.writeJSON(CURRENT_USER_KEY, user);
             window.StorageUtils.writeJSON(CONFIG_USER_KEY, user);
+            if (isAdminUser) {
+              window.StorageUtils.writeJSON("rv_admin_session", {
+                adminId: user.id,
+                name: user.name,
+                email: user.email,
+                role: "admin",
+                loggedInAt: new Date().toISOString()
+              });
+            } else {
+              window.StorageUtils.remove("rv_admin_session");
+            }
+          } else if (!isAdminUser) {
+            try { localStorage.removeItem("rv_admin_session"); } catch (e) {}
           }
           recordCustomerLogin(user);
+
+          if (isAdminUser) {
+            if (window.Toast) {
+              window.Toast.show(`Welcome to Admin Dashboard, ${user.name || "Admin"}!`, "success");
+            }
+            const openModalAdmin = document.querySelector(".login-overlay.open, .modal-overlay.open");
+            if (openModalAdmin && window.Modal) window.Modal.closeAll();
+            setTimeout(function() {
+              const p = window.location.pathname.replace(/\\/g, "/");
+              const dashUrl = (p.indexOf("/pages/") !== -1 || p.indexOf("/admin/pages/") !== -1)
+                ? "../../admin/pages/dashboard.html"
+                : (p.indexOf("/admin/") !== -1 ? "pages/dashboard.html" : "admin/pages/dashboard.html");
+              window.location.href = dashUrl;
+            }, 350);
+            return;
+          }
 
           // Synchronize account cart & process any pending Add to Bag item
           const userCartKey = "rv_cart_" + user.email;
@@ -196,7 +227,7 @@
             window.Modal.closeAll();
           } else {
             setTimeout(function() {
-              if (pending && pending.returnUrl && !pending.returnUrl.includes("login.html")) {
+              if (pending && pending.returnUrl && !pending.returnUrl.includes("login.html") && !pending.returnUrl.includes("/admin")) {
                 window.location.href = pending.returnUrl;
               } else if (window.location.pathname.includes("/pages/auth/") || window.location.pathname.includes("/pages/customer/") || window.location.pathname.includes("/pages/profile/")) {
                 window.location.href = "../../index.html";

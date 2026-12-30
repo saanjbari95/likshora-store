@@ -38,7 +38,7 @@ class SupabaseAuthClient:
         except RuntimeError:
             val = None
         if val is None:
-            val = os.environ.get("SUPABASE_VERIFY_SSL", "false")
+            val = os.environ.get("SUPABASE_VERIFY_SSL", "true")
         if isinstance(val, bool):
             return val
         return str(val).strip().lower() in ("true", "1", "yes")
@@ -54,19 +54,10 @@ class SupabaseAuthClient:
         return headers
 
     def _send_request(self, method: str, url: str, **kwargs) -> requests.Response:
-        """Send HTTP request with automatic SSL verification fallback and safe timeouts."""
+        """Send HTTP request with strict TLS verification and safe timeouts."""
         verify = kwargs.pop("verify", self.verify_ssl)
         timeout = kwargs.pop("timeout", 12)
-        try:
-            return requests.request(method, url, verify=verify, timeout=timeout, **kwargs)
-        except requests.exceptions.SSLError as ssl_err:
-            if verify:
-                try:
-                    current_app.logger.warning(f"Supabase SSL verification failed ({ssl_err}); retrying with verify=False.")
-                except Exception:
-                    pass
-                return requests.request(method, url, verify=False, timeout=timeout, **kwargs)
-            raise
+        return requests.request(method, url, verify=verify, timeout=timeout, **kwargs)
 
     def _safe_json(self, res: requests.Response) -> dict:
         """Safely extract JSON body from a response without raising JSONDecodeError."""
@@ -148,10 +139,10 @@ class SupabaseAuthClient:
                 raise APIException("Authentication server connection failed. Please try again.", status_code=503, code="SERVICE_UNAVAILABLE")
             except Exception as exc:
                 try:
-                    current_app.logger.error(f"Supabase admin signup unexpected failure: {str(exc)}")
+                    current_app.logger.error(f"Supabase admin signup unexpected failure: {type(exc).__name__}")
                 except Exception:
                     pass
-                raise APIException(f"Signup processing failed: {str(exc)}", status_code=400, code="SIGNUP_FAILED")
+                raise APIException("Signup processing failed. Please try again.", status_code=400, code="SIGNUP_FAILED")
 
         # 2. Public signup fallback
         url = f"{self.supabase_url.rstrip('/')}/auth/v1/signup"
@@ -194,10 +185,10 @@ class SupabaseAuthClient:
             raise APIException("Authentication server connection failed. Please try again.", status_code=503, code="SERVICE_UNAVAILABLE")
         except Exception as exc:
             try:
-                current_app.logger.error(f"Supabase signup unexpected failure: {str(exc)}")
+                current_app.logger.error(f"Supabase signup unexpected failure: {type(exc).__name__}")
             except Exception:
                 pass
-            raise APIException(f"Signup processing failed: {str(exc)}", status_code=400, code="SIGNUP_FAILED")
+            raise APIException("Signup processing failed. Please try again.", status_code=400, code="SIGNUP_FAILED")
 
     def _get_admin_user_by_email(self, email: str) -> dict | None:
         """Fetch a Supabase Auth user by email via the admin API.
@@ -345,8 +336,8 @@ class SupabaseAuthClient:
                 pass
             raise APIException("Invalid or expired access token", status_code=401, code="UNAUTHORIZED")
 
-    def recover_password(self, email: str) -> dict:
-        """Send password recovery email via Supabase Auth API."""
+    def recover_password(self, email: str, redirect_to: str | None = None) -> dict:
+        """Send password recovery email via Supabase Auth API with explicit redirect_to URL."""
         if not self.supabase_url or not self.supabase_anon_key:
             raise APIException(
                 "Supabase Auth credentials are unconfigured on server",
@@ -355,13 +346,14 @@ class SupabaseAuthClient:
             )
 
         url = f"{self.supabase_url.rstrip('/')}/auth/v1/recover"
+        params = {"redirect_to": redirect_to} if redirect_to else None
         payload = {"email": email}
 
         try:
-            res = self._send_request("POST", url, json=payload, headers=self._get_headers())
+            res = self._send_request("POST", url, params=params, json=payload, headers=self._get_headers())
             if res.status_code >= 400:
                 data = self._safe_json(res)
-                msg = data.get("error_description") or data.get("msg") or "Password recovery request failed"
+                msg = data.get("error_description") or data.get("msg") or data.get("message") or "Password recovery request failed"
                 raise APIException(msg, status_code=res.status_code, code="RECOVERY_ERROR")
             return self._safe_json(res) if res.content else {"message": "Recovery email sent"}
         except APIException:
@@ -373,12 +365,38 @@ class SupabaseAuthClient:
                 pass
             raise APIException("Authentication server connection failed", status_code=503, code="SERVICE_UNAVAILABLE")
 
+    def verify_recovery_token_hash(self, token_hash: str, token_type: str = "recovery") -> dict:
+        """Exchange a Supabase token_hash (PKCE/custom email template) for a recovery access token."""
+        if not self.supabase_url or not self.supabase_anon_key:
+            raise APIException("Supabase Auth credentials unconfigured", status_code=500, code="SUPABASE_CONFIG_ERROR")
+
+        url = f"{self.supabase_url.rstrip('/')}/auth/v1/verify"
+        payload = {"token_hash": token_hash, "type": token_type}
+        try:
+            res = self._send_request("POST", url, json=payload, headers=self._get_headers())
+            data = self._safe_json(res)
+            if res.status_code >= 400:
+                raise APIException(
+                    "This password reset link is invalid or has expired. Please request a new one.",
+                    status_code=401,
+                    code="INVALID_RECOVERY_TOKEN",
+                )
+            return data
+        except APIException:
+            raise
+        except requests.RequestException as exc:
+            try:
+                current_app.logger.error(f"Supabase verify recovery token failure: {str(exc)}")
+            except Exception:
+                pass
+            raise APIException("Authentication server connection failed", status_code=503, code="SERVICE_UNAVAILABLE")
+
     def resend_verification(self, email: str) -> dict:
         """Resend email confirmation link via Supabase Auth API."""
         return {"message": "Email verification is not required."}
 
     def update_password_with_token(self, access_token: str, new_password: str) -> dict:
-        """Update user password using reset token via Supabase Auth API."""
+        """Update user password using authenticated recovery token via Supabase Auth PUT /auth/v1/user."""
         if not self.supabase_url or not self.supabase_anon_key:
             raise APIException("Supabase Auth credentials unconfigured", status_code=500, code="SUPABASE_CONFIG_ERROR")
 
@@ -390,8 +408,23 @@ class SupabaseAuthClient:
             res = self._send_request("PUT", url, json=payload, headers=headers)
             data = self._safe_json(res)
             if res.status_code >= 400:
-                msg = data.get("error_description") or data.get("msg") or "Password update failed"
-                raise APIException(msg, status_code=res.status_code, code="PASSWORD_UPDATE_ERROR")
+                err_code = str(data.get("error_code") or data.get("code") or "").lower()
+                raw_msg = str(data.get("error_description") or data.get("msg") or data.get("message") or "Password update failed")
+                lower_msg = raw_msg.lower()
+
+                if "same_password" in err_code or "different from the old" in lower_msg:
+                    raise APIException(
+                        "Your new password must be different from your previous password.",
+                        status_code=422,
+                        code="SAME_PASSWORD",
+                    )
+                if res.status_code in (401, 403) or "expired" in lower_msg or "invalid" in lower_msg or "jwt" in err_code or "otp" in err_code:
+                    raise APIException(
+                        "This password reset link is invalid or has expired. Please request a new reset link.",
+                        status_code=401,
+                        code="INVALID_RECOVERY_TOKEN",
+                    )
+                raise APIException(raw_msg, status_code=res.status_code, code="PASSWORD_UPDATE_ERROR")
             return data
         except APIException:
             raise

@@ -78,8 +78,15 @@
         window.NavbarComponent.updateUserAvatar(currentUser);
       }
 
-      if (window.Toast) window.Toast.show("Personal information updated successfully!");
+      if (window.Toast) window.Toast.show("Personal information updated successfully!", "success");
+      if (personalAutosave) personalAutosave.clear();
     });
+    var personalAutosave = null;
+    setTimeout(function() {
+      if (window.Autosave && currentUser) {
+        personalAutosave = window.Autosave.attach(form, { key: "lk_draft_profile_" + (currentUser.id || currentUser.email || "user") });
+      }
+    }, 100);
   }
 
   function renderAddressesPage() {
@@ -275,12 +282,13 @@
     listWrap.innerHTML = customerOrders.map(function(order) {
       const orderNum = order.order_number || order.orderNumber || ("ORD-" + (order.id || "1001"));
 
-      // Format Order Date
+      // Format Order Date (locale & timezone aware)
       let orderDate = "Recent";
       if (order.created_at) {
         try {
-          const d = new Date(order.created_at);
-          orderDate = d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+          orderDate = window.Formatters && window.Formatters.formatDate
+            ? window.Formatters.formatDate(order.created_at)
+            : new Date(order.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
         } catch (e) {
           orderDate = order.created_at;
         }

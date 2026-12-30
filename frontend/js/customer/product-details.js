@@ -379,9 +379,9 @@
         }
 
         let localCart = window.StorageUtils ? window.StorageUtils.readJSON("rv_cart", []) : cart;
-        const existing = localCart.find(function(i) { return i.id === currentProduct.id && (i.size || 'M') === selectedSize; });
+        const existing = localCart.find(function(i) { return String(i.id) === String(currentProduct.id) && (i.size || 'M') === selectedSize; });
         if (existing) {
-          existing.qty = (existing.qty || 1) + 1;
+          existing.qty = Math.max(1, Number(existing.qty) || 1) + 1;
         } else {
           localCart.push(itemToAdd);
         }
@@ -436,49 +436,8 @@
 
     document.getElementById("accountToggle").addEventListener("click", function() { window.Modal.open("accountOverlay"); });
     document.getElementById("accountClose").addEventListener("click", function() { window.Modal.close("accountOverlay"); });
-    const drawerItems = document.getElementById("drawerItems");
-    if (drawerItems) {
-      drawerItems.addEventListener("click", function(e) {
-        const up = e.target.closest("[data-qty-up]");
-        const down = e.target.closest("[data-qty-down]");
-        const remove = e.target.closest("[data-remove]");
-
-        let localCart = window.StorageUtils ? window.StorageUtils.readJSON("rv_cart", []) : cart;
-
-        if (up) {
-          const id = up.dataset.qtyUp;
-          const size = up.dataset.size || 'M';
-          const item = localCart.find(function(i) { return i.id === id && (i.size || 'M') === size; });
-          if (item) { item.qty = (item.qty || 1) + 1; }
-        }
-
-        if (down) {
-          const id = down.dataset.qtyDown;
-          const size = down.dataset.size || 'M';
-          const item = localCart.find(function(i) { return i.id === id && (i.size || 'M') === size; });
-          if (item) {
-            item.qty = (item.qty || 1) - 1;
-            if (item.qty <= 0) {
-              localCart = localCart.filter(function(i) { return !(i.id === id && (i.size || 'M') === size); });
-            }
-          }
-        }
-
-        if (remove) {
-          const id = remove.dataset.remove;
-          const size = remove.dataset.size || 'M';
-          localCart = localCart.filter(function(i) { return !(i.id === id && (i.size || 'M') === size); });
-        }
-
-        cart = localCart;
-        if (window.StorageUtils) {
-          window.StorageUtils.writeJSON("rv_cart", cart);
-        }
-        if (typeof window.renderCart === "function") window.renderCart();
-        else renderCart();
-        window.dispatchEvent(new Event("cartUpdated"));
-      });
-    }
+    // Cart drawer item qty/remove events are handled solely by NavbarComponent
+    // to prevent duplicate listeners (which caused qty to jump by +2/-2).
 
     const cartClose = document.getElementById("cartClose");
     if (cartClose) cartClose.addEventListener("click", function() { window.Modal.close("cartDrawer"); document.getElementById("drawerOverlay").classList.remove("open"); });

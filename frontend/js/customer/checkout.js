@@ -187,6 +187,176 @@
     window.location.href = "payment.html";
   }
 
+  // Multi-step progressive checkout enhancement (preserves all existing IDs & behavior)
+  function initMultiStepCheckout() {
+    const formCol = document.querySelector(".checkout-form-col");
+    if (!formCol) return;
+    const boxes = Array.from(formCol.querySelectorAll(":scope > .checkout-section-box"));
+    const proceedBtn = document.getElementById("proceedToPaymentBtn");
+    if (boxes.length < 3 || !proceedBtn) return;
+
+    // Restore contact/address drafts
+    const CONTACT_DRAFT_KEY = "lk_checkout_contact_draft";
+    const NEW_ADDR_DRAFT_KEY = "lk_checkout_new_addr_draft";
+    const contactFields = ["contactEmail", "contactPhone"];
+    const addrFields = ["newRecipient", "newPincode", "newStreet", "newCity", "newState"];
+
+    try {
+      const savedContact = JSON.parse(localStorage.getItem(CONTACT_DRAFT_KEY) || "null");
+      if (savedContact) {
+        contactFields.forEach(function (id) {
+          const el = document.getElementById(id);
+          if (el && !el.value && savedContact[id]) el.value = savedContact[id];
+        });
+      }
+      const savedAddr = JSON.parse(localStorage.getItem(NEW_ADDR_DRAFT_KEY) || "null");
+      if (savedAddr) {
+        addrFields.forEach(function (id) {
+          const el = document.getElementById(id);
+          if (el && !el.value && savedAddr[id]) el.value = savedAddr[id];
+        });
+      }
+    } catch (e) {}
+
+    const statusBadge = document.createElement("div");
+    statusBadge.className = "lk-autosave-status hidden";
+    statusBadge.setAttribute("role", "status");
+    formCol.insertBefore(statusBadge, boxes[0]);
+
+    let saveTimer = null;
+    function saveDrafts() {
+      clearTimeout(saveTimer);
+      statusBadge.classList.remove("hidden");
+      statusBadge.setAttribute("data-state", "saving");
+      statusBadge.textContent = "Saving checkout draft…";
+      saveTimer = setTimeout(function () {
+        try {
+          const cObj = {};
+          contactFields.forEach(function (id) { const el = document.getElementById(id); if (el) cObj[id] = el.value; });
+          const aObj = {};
+          addrFields.forEach(function (id) { const el = document.getElementById(id); if (el) aObj[id] = el.value; });
+          localStorage.setItem(CONTACT_DRAFT_KEY, JSON.stringify(cObj));
+          localStorage.setItem(NEW_ADDR_DRAFT_KEY, JSON.stringify(aObj));
+          statusBadge.setAttribute("data-state", "saved");
+          statusBadge.textContent = "Draft saved ✓";
+        } catch (e) {
+          statusBadge.setAttribute("data-state", "error");
+          statusBadge.textContent = "Could not save draft locally";
+        }
+      }, 450);
+    }
+
+    contactFields.concat(addrFields).forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("input", saveDrafts);
+    });
+
+    // Build Final Review Block inside Step 3
+    const reviewBox = document.createElement("div");
+    reviewBox.id = "lkCheckoutReview";
+    reviewBox.className = "lk-review-block";
+    boxes[2].insertBefore(reviewBox, boxes[2].firstChild.nextSibling);
+
+    const errBox = document.createElement("div");
+    errBox.className = "lk-step-error hidden";
+    errBox.setAttribute("role", "alert");
+
+    const navBar = document.createElement("div");
+    navBar.className = "lk-step-nav";
+    navBar.innerHTML = `
+      <button type="button" class="btn btn-outline" id="lkCheckoutPrevBtn">&larr; Previous Step</button>
+      <button type="button" class="btn btn-primary" id="lkCheckoutNextBtn">Continue &rarr;</button>
+    `;
+
+    formCol.insertBefore(errBox, proceedBtn);
+    formCol.insertBefore(navBar, proceedBtn);
+
+    const prevBtn = document.getElementById("lkCheckoutPrevBtn");
+    const nextBtn = document.getElementById("lkCheckoutNextBtn");
+    const stepIndicator = document.createElement("p");
+    stepIndicator.style.cssText = "font-size:0.8rem;font-weight:600;color:var(--ink-soft);margin:0 0 0.7em;text-transform:uppercase;letter-spacing:0.08em;";
+    formCol.insertBefore(stepIndicator, statusBadge);
+
+    let step = 0;
+
+    function validateStep(idx) {
+      errBox.classList.add("hidden");
+      if (idx === 0) {
+        const email = ((document.getElementById("contactEmail") || {}).value || "").trim();
+        const phone = ((document.getElementById("contactPhone") || {}).value || "").trim();
+        if (window.Validation && !window.Validation.isValidEmail(email)) {
+          errBox.textContent = "Please enter a valid email address before continuing.";
+          errBox.classList.remove("hidden");
+          return false;
+        }
+        if (window.Validation && !window.Validation.isValidPhone(phone)) {
+          errBox.textContent = "Please enter a valid 10-digit mobile number before continuing.";
+          errBox.classList.remove("hidden");
+          return false;
+        }
+      }
+      if (idx === 1) {
+        addresses = loadCustomerAddresses();
+        const chosen = addresses.find(function (a) { return a.id === selectedAddressId; });
+        if (!chosen) {
+          errBox.textContent = "Please add and select a delivery address to continue.";
+          errBox.classList.remove("hidden");
+          const newBox = document.getElementById("newAddressBox");
+          if (newBox) newBox.classList.remove("hidden");
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function updateReviewSummary() {
+      const email = ((document.getElementById("contactEmail") || {}).value || "").trim();
+      const phone = ((document.getElementById("contactPhone") || {}).value || "").trim();
+      addresses = loadCustomerAddresses();
+      const addr = addresses.find(function (a) { return a.id === selectedAddressId; });
+      const addrText = addr
+        ? `${window.Formatters.escapeHTML(addr.recipient || "")}, ${window.Formatters.escapeHTML(addr.street || "")}, ${window.Formatters.escapeHTML(addr.city || "")}, ${window.Formatters.escapeHTML(addr.state || "")} - ${window.Formatters.escapeHTML(addr.pincode || "")}`
+        : "No address selected";
+      reviewBox.innerHTML = `
+        <h4>Review Before Payment</h4>
+        <p style="margin:0.25em 0;"><strong>Contact:</strong> ${window.Formatters.escapeHTML(email)} &bull; ${window.Formatters.escapeHTML(phone)}</p>
+        <p style="margin:0.25em 0;"><strong>Deliver to:</strong> ${addrText}</p>
+        <p style="margin:0.25em 0 0;"><strong>Items:</strong> ${cart.reduce(function (s, i) { return s + (i.qty || 1); }, 0)} item(s)</p>
+      `;
+    }
+
+    function renderStep() {
+      const labels = ["Step 1 of 3 — Contact Information", "Step 2 of 3 — Delivery Address", "Step 3 of 3 — Shipping & Final Review"];
+      stepIndicator.textContent = labels[step];
+      boxes.forEach(function (box, i) {
+        box.classList.toggle("hidden", i !== step);
+      });
+      prevBtn.style.visibility = step === 0 ? "hidden" : "visible";
+      nextBtn.classList.toggle("hidden", step === 2);
+      proceedBtn.classList.toggle("hidden", step !== 2);
+      if (step === 2) updateReviewSummary();
+    }
+
+    prevBtn.addEventListener("click", function () {
+      errBox.classList.add("hidden");
+      if (step > 0) { step--; renderStep(); }
+    });
+    nextBtn.addEventListener("click", function () {
+      if (!validateStep(step)) return;
+      if (step < 2) { step++; renderStep(); }
+    });
+
+    // Clear drafts on successful proceed
+    proceedBtn.addEventListener("click", function () {
+      try {
+        localStorage.removeItem(CONTACT_DRAFT_KEY);
+        localStorage.removeItem(NEW_ADDR_DRAFT_KEY);
+      } catch (e) {}
+    });
+
+    renderStep();
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     if (!currentUser) {
       window.location.href = "../auth/login.html";
@@ -197,6 +367,8 @@
 
     renderOrderItemsSummary();
     renderAddresses();
+    initMultiStepCheckout();
+    window.addEventListener("localeChanged", renderOrderItemsSummary);
 
     // Auto-fill user contact fields
     if (currentUser) {

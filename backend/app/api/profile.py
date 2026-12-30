@@ -2,6 +2,7 @@ from flask import jsonify, request, g
 from app.api import api_v1
 from app.auth.decorators import require_auth
 from app.auth.utils import validate_phone_format
+from app.models import log_customer_activity
 from app.extensions import db
 from app.errors import APIException
 
@@ -53,6 +54,7 @@ def update_profile():
         user.phone = validate_phone_format(data["phone"])
 
     db.session.commit()
+    log_customer_activity(user.id, "profile_updated", "user", user.id, {"fields": sorted(list(data.keys()))})
 
     return jsonify({
         "success": True,
